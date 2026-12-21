@@ -76,7 +76,11 @@ class RemoteCompanionTests(unittest.TestCase):
         self.send(s,{'type':'pair','client':client,'proof':proof},fragment=True)
         paired=self.until(s,'paired');self.until(s,'ready');return s,hello,client,paired
     def state(self,s,page=2):
-        self.send(s,{'type':'page','id':str(uuid.uuid4()),'page':page})
+        # A periodic snapshot of the same page may already be queued. The host
+        # acknowledges this request after its page action has finished.
+        rid=str(uuid.uuid4())
+        self.send(s,{'type':'page','id':rid,'page':page})
+        self.assertEqual(self.until(s,'reply',rid)['status'],'ok')
         for _ in range(20):
             m=self.until(s,'state')
             if m['page']==page:return m
@@ -97,7 +101,11 @@ class RemoteCompanionTests(unittest.TestCase):
         self.send(s,{'type':'auth','client':client,'token':paired['token']});self.until(s,'ready');state=self.state(s)
         self.send(s,request);result=self.until(s,'result',rid)
         self.assertIn(result['status'],['running','completed'])
-        time.sleep(.25);state=self.state(s);self.assertEqual(state['values']['fixture.writes'],1)
+        if result['status']=='running':
+            self.assertEqual(self.until(s,'result',rid)['status'],'completed')
+        state=self.state(s)
+        self.assertFalse(state['values']['bag.busy'])
+        self.assertEqual(state['values']['fixture.writes'],1)
         bad=dict(request,id=str(uuid.uuid4()),sequence=2,inventory='stale')
         self.send(s,bad);self.assertEqual(self.until(s,'reply',bad['id'])['status'],'inventory_changed')
         bad=dict(request,id=str(uuid.uuid4()),sequence=2,action='bag_move')

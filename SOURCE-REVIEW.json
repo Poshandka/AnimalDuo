@@ -11,7 +11,7 @@
     "dm/ios/tests/remote_client_check.swift",
     "dm/ios/tests/test_remote_companion.py"
   ],
-  "fixture_change_scope": "Use a synthetic client UUID in the Swift fixture and remove one trailing space in the Python test. Production behavior is unchanged.",
+  "fixture_change_scope": "Use a synthetic client UUID in the Swift fixture. The Python fixture waits for a matching page acknowledgement and the final sort result before testing stale requests. Production behavior is unchanged.",
   "frozen_source_equivalence": "PASS for production code; documentation, metadata and the stated synthetic test identifier are reviewed separately",
   "source_only_distribution": false,
   "privacy_audit": {
