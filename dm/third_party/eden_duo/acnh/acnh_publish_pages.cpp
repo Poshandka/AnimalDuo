@@ -214,6 +214,16 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
         const live::Item& it = s.pockets[i];
         const bool in = i < slots;
         const int count = in ? StackCount(*cat, it) : 0;
+        const auto* definition = count > 0 ? cat->FindItem(it.id) : nullptr;
+        int group = 0;
+        if (definition) {
+            if (definition->ui == Crc32("Tool")) group = 1;
+            else if (definition->ui == Crc32("Clothes")) group = 2;
+            else for (const char* ui : {"Floor", "Upper", "Wall", "Ceiling", "RoomWall", "RoomFloor", "Ceiling_Rug"})
+                if (definition->ui == Crc32(ui)) { group = 3; break; }
+        }
+        o_bag.I(p + "group", group);
+        o_bag.I(p + "stack_max", definition ? definition->stack_max : 0);
         o_bag.I(p + "count", count);
         o_bag.I(p + "fav", in && !it.Empty() && it.fav >= 0 ? 1 : 0);
         // every slot publishes every name ("" = nothing to draw), so no stale value can show
@@ -400,6 +410,22 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.donated", n_donated);
     o_crit.I("crit.n", static_cast<int64_t>(crit_rows.size()));
     o_crit.I("crit.list", crit_list);
+    const bool availability = s.clock_ok && s.mo >= 1 && s.mo <= 12 && s.hemi >= 0 && s.hemi <= 1 &&
+        (k == 0 ? cat->Table("InsectAppearParam") != nullptr : k == 1 ?
+         cat->Table("FishAppearRiverParam") != nullptr && cat->Table("FishAppearSeaParam") != nullptr :
+         cat->Table("SeafoodAppearParam") != nullptr);
+    const uint64_t hours_key = availability ? 1 + k + (uint64_t(s.mo) << 8) + (uint64_t(s.hemi) << 16) : 0;
+    if (hours_key != crit_hours_key) { crit_hours_key = hours_key; crit_hours.clear(); }
+    const auto hours_for = [&](uint16_t item) -> uint32_t {
+        if (!availability) return 0;
+        const auto found = crit_hours.find(item);
+        if (found != crit_hours.end()) return found->second;
+        const uint32_t hours = ActiveHours(*cat, k, item, s.mo, s.hemi);
+        crit_hours.emplace(item, hours);
+        return hours;
+    };
+    o_crit.I("crit.availability_known", availability);
+    o_crit.I("crit.now.month", s.clock_ok ? s.mo : 0);
     char lab[8];
     std::snprintf(lab, sizeof lab, "%04d", 1001 + k);
     o_crit.I("crit.cat.w", widths.Measure(Msg("String/STR_CategoryName", lab)));
@@ -410,6 +436,9 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                           : caught.contains(c.item)                           ? 1
                                                                               : 0;
         o_crit.I(p + "state", state);
+        o_crit.I(p + "uid", c.uid);
+        o_crit.T(p + "name", cat->ItemName(l, c.item));
+        o_crit.I(p + "hours", hours_for(c.item));
         o_crit.T(p + "icon", std::string{Key} + "icon/crit/" + std::to_string(k) + "/" +
                                  std::to_string(c.uid) + "?s=101");
     }
@@ -432,7 +461,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     {
         uint32_t hours = 0;
         if (crit_sel >= 0 && s.clock_ok && s.hemi >= 0)
-            hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, s.mo, s.hemi);
+            hours = hours_for(all[crit_rows[crit_sel]].item);
         for (int h = 0; h < 24; ++h)
             o_crit.I("crit.sel.hr." + std::to_string(h), (hours >> h) & 1);
         o_crit.I("crit.now.h", s.clock_ok ? s.h : -1);
@@ -518,6 +547,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     // hold on the own island). Material kinds the game counts by a special counter (0x19f3520 ->
     // 0x257f5b0, e.g. Money / Turnip rows: LEAD) are counted here as stacks.
     const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    o_diy.I("diy.storage_enabled", storage);
     const auto can = [&](const Catalog::Recipe& r, bool with_storage) {
         for (const auto& [m, n] : r.materials) {
             const int h = (have_p.contains(m) ? have_p[m] : 0) +
@@ -639,6 +669,14 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.sel", diy_sel);
     for (size_t j = 0; j < diy_rows.size(); ++j) {
         const auto& r = recipes[diy_rows[j]];
+        const std::string row = "diy." + std::to_string(j) + ".";
+        o_diy.I(row + "uid", r.uid);
+        o_diy.I(row + "category", std::max(0, cat_of(r)));
+        o_diy.I(row + "craft", can(r, false) ? 1 : can(r, true) ? 2 : 0);
+        o_diy.I(row + "made", bit(s.recipe_made, r.uid));
+        o_diy.I(row + "fav", bit(s.recipe_fav, r.uid));
+        o_diy.T(row + "name", cat->ItemName(l, r.item));
+        o_diy.T(row + "icon", std::string{Key} + "icon/item/" + std::to_string(r.item) + "?s=101");
         std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=114";
         if (bit(s.recipe_fav, r.uid))
             card += "&fav=1";
@@ -661,6 +699,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.T("diy." + std::to_string(j) + ".card", card);
     }
     if (diy_sel < 0) {
+        o_diy.I("diy.sel.uid", -1);
         o_diy.I("diy.sel.fav", 0);
         o_diy.I("diy.sel.favarg", -1);
         o_diy.I("diy.sel.n", 0);
@@ -681,6 +720,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         }
     } else {
         const auto& r = recipes[diy_rows[diy_sel]];
+        o_diy.I("diy.sel.uid", r.uid);
         const int n = static_cast<int>(r.materials.size());
         // the detail pane's star (r9): the recipe's RecipeFavoriteBit; a tap sends diy_fav with
         // uid * 2 + the wanted state (the bag writer re-reads the bit and writes one byte)

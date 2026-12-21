@@ -65,15 +65,36 @@ private struct SettingRow: View {
     }
 }
 
+// Status polling must not invalidate the whole form during native rotation.
+private struct LauncherMemoryRow:View {
+    let active:Bool
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var memory=os_proc_available_memory()
+    var body:some View{
+        HStack{
+            Text("Memory available")
+            Spacer()
+            Text(ByteCountFormatter.string(fromByteCount:Int64(memory),countStyle:.memory)).monospacedDigit().foregroundStyle(.secondary)
+        }.task(id:active && scenePhase == .active){
+            guard active,scenePhase == .active else{return}
+            while !Task.isCancelled{
+                memory=os_proc_available_memory()
+                try? await Task.sleep(for:.seconds(2))
+            }
+        }
+    }
+}
+
 private struct LauncherView: View {
     @ObservedObject var m: LauncherModel
     let play: () -> Void
-    @State private var memory = os_proc_available_memory()
     @State private var showResidents = false
     @State private var showControllerTest = false
     @State private var showCloudSaves = false
     @State private var showTouchControls=false
     @State private var showPerformance=false
+    @State private var showRemoteCompanion=false
+    @State private var showMobileHost=false
     @State private var startRequested = false
     @State private var startupChoice: CloudSaveChoice?
     @StateObject private var cloud = CloudSaveModel()
@@ -86,70 +107,18 @@ private struct LauncherView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            HStack(spacing: 0) {
-                ScrollView {
-                VStack(spacing: 16) {
-                    if let icon = appIcon() {
-                        Image(uiImage: icon).resizable().frame(width: 96, height: 96)
-                            .clipShape(RoundedRectangle(cornerRadius: 22))
-                            .accessibilityHidden(true)
-                    }
-                    Text((info("CFBundleDisplayName") as? String) ?? "Game")
-                        .font(.title.weight(.bold)).multilineTextAlignment(.center)
-                    Text("Version \((info("CFBundleShortVersionString") as? String) ?? "")")
-                        .font(.callout).foregroundStyle(.secondary)
-                    playButton
-                    startupStatus
+            if geometry.size.width >= 700 {
+                let sideWidth=min(320,max(220,geometry.size.width*0.30))
+                HStack(spacing:0){
+                    ScrollView{launchSummary(compact:false).padding(20).frame(maxWidth:.infinity,minHeight:geometry.size.height)}
+                        .frame(width:sideWidth,height:geometry.size.height)
+                    settingsList.frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                }
-                .frame(width: geometry.size.width / 3, height: geometry.size.height)
-                List {
-                    Section {
-                        Button { cloud.refreshStatus(); showCloudSaves = true } label: {
-                            Label(dm_save_sync_text("Save center"), systemImage: "externaldrive")
-                        }.disabled(startRequested)
-                        Button{showTouchControls=true}label:{Label(companionText("Touch controls"),systemImage:"gamecontroller")}
-                        Button{showPerformance=true}label:{Label(dm_save_sync_text("Performance settings"),systemImage:"waveform.path.ecg")}
-                    }
-                    ForEach(m.sections, id: \.self) { section in
-                        Section(section) {
-                            ForEach(m.settings.filter { $0.sectionTitle == section }) { SettingRow(s: $0, m: m) }
-                        }
-                    }
-                    if residentCatalogURL != nil {
-                        Section("Mods") {
-                            Button { showResidents = true } label: {
-                                Label(residentText("Island residents"), systemImage: "pawprint.fill")
-                            }
-                        }
-                    }
-                    if m.settings.contains(where: { $0.env == "DM_RUMBLE" }) {
-                        Section {
-                            Button { showControllerTest = true } label: {
-                                Label(residentText("Controller vibration test"), systemImage: "gamecontroller")
-                            }
-                        }
-                    }
-                    Section {
-                        Button("Reset to tested defaults") { m.reset() }
-                            .disabled(!m.changed)
-                    } footer: {
-                        Text("Brings back all settings this game was tested with.")
-                    }
-                    Section {
-                        HStack {
-                            Text("Memory available")
-                            Spacer()
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(memory), countStyle: .memory)).monospacedDigit().foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .listStyle(.insetGrouped)
-                .contentMargins(.horizontal, 12, for: .scrollContent)
-                .frame(width: geometry.size.width * 2 / 3)
-                .disabled(startRequested)
+            }else{
+                List{
+                    Section{launchSummary(compact:true).padding(.vertical,10)}
+                    Group{settingsSections}.disabled(startRequested)
+                }.listStyle(.insetGrouped).contentMargins(.horizontal,12,for:.scrollContent)
             }
         }
         .preferredColorScheme(.dark)
@@ -162,12 +131,8 @@ private struct LauncherView: View {
         .sheet(isPresented: $showCloudSaves) { CloudSaves(model: cloud) }
         .sheet(isPresented:$showTouchControls){TouchControlsEditor()}
         .sheet(isPresented:$showPerformance){PerformanceSettings()}
-        .task {
-            while !Task.isCancelled {
-                memory = os_proc_available_memory()
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
+        .fullScreenCover(isPresented:$showRemoteCompanion){RemoteCompanionView()}
+        .sheet(isPresented:$showMobileHost){MobileCompanionHostSettings()}
     }
 
     @ViewBuilder var playButton: some View {
@@ -234,6 +199,73 @@ private struct LauncherView: View {
               let files = primary["CFBundleIconFiles"] as? [String], let last = files.last else { return nil }
         return UIImage(named: last)
     }
+    private func launchSummary(compact:Bool)->some View{
+        VStack(spacing:16){
+            if compact{
+                HStack(spacing:16){
+                    if let icon=appIcon(){Image(uiImage:icon).resizable().frame(width:64,height:64).clipShape(RoundedRectangle(cornerRadius:16)).accessibilityHidden(true)}
+                    VStack(alignment:.leading,spacing:6){
+                        Text((info("CFBundleDisplayName")as? String) ?? "Game").font(.title2.bold()).fixedSize(horizontal:false,vertical:true)
+                        Text("Version \((info("CFBundleShortVersionString")as? String) ?? "")").font(.callout).foregroundStyle(.secondary)
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                }
+            }else{
+                if let icon=appIcon(){Image(uiImage:icon).resizable().frame(width:96,height:96).clipShape(RoundedRectangle(cornerRadius:22)).accessibilityHidden(true)}
+                Text((info("CFBundleDisplayName")as? String) ?? "Game").font(.title.bold()).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+                Text("Version \((info("CFBundleShortVersionString")as? String) ?? "")").font(.callout).foregroundStyle(.secondary)
+            }
+            playButton
+            startupStatus
+        }.frame(maxWidth:.infinity)
+    }
+    private var settingsList:some View{
+        List{settingsSections}.listStyle(.insetGrouped).contentMargins(.horizontal,12,for:.scrollContent).disabled(startRequested)
+    }
+    @ViewBuilder private var settingsSections:some View{
+                    Section {
+                        Button { cloud.refreshStatus(); showCloudSaves = true } label: {
+                            Label(dm_save_sync_text("Save center"), systemImage: "externaldrive")
+                        }.disabled(startRequested)
+                        Button{showTouchControls=true}label:{Label(companionText("Touch controls"),systemImage:"gamecontroller")}
+                        Button{showPerformance=true}label:{Label(dm_save_sync_text("Performance settings"),systemImage:"waveform.path.ecg")}
+                        Button{showRemoteCompanion=true}label:{Label(remoteCompanionText("Companion mode"),systemImage:"rectangle.on.rectangle")}
+                            .accessibilityIdentifier("launcher.remote-companion")
+                        if DMRemoteCompanionHost.shared().supported {
+                            Button{showMobileHost=true}label:{Label(remoteCompanionText("iPhone companion for iPad"),systemImage:"iphone")}
+                                .accessibilityIdentifier("launcher.remote-host")
+                        }
+                    }
+                    ForEach(m.sections, id: \.self) { section in
+                        Section(section) {
+                            ForEach(m.settings.filter { $0.sectionTitle == section }) { SettingRow(s: $0, m: m) }
+                        }
+                    }
+                    if residentCatalogURL != nil {
+                        Section("Mods") {
+                            Button { showResidents = true } label: {
+                                Label(residentText("Island residents"), systemImage: "pawprint.fill")
+                            }
+                        }
+                    }
+                    if m.settings.contains(where: { $0.env == "DM_RUMBLE" }) {
+                        Section {
+                            Button { showControllerTest = true } label: {
+                                Label(residentText("Controller vibration test"), systemImage: "gamecontroller")
+                            }
+                        }
+                    }
+                    Section {
+                        Button("Reset to tested defaults") { m.reset() }
+                            .disabled(!m.changed)
+                    } footer: {
+                        Text("Brings back all settings this game was tested with.")
+                    }
+                    Section {
+                        LauncherMemoryRow(active:!showRemoteCompanion)
+                    }
+
+    }
+
 }
 
 // Shows the launcher over the root view controller and calls done once the settings are in the environment; false (done is not called) when there is no launcher
@@ -246,7 +278,9 @@ public func dmShowLauncher(_ viewController: UnsafeMutableRawPointer, _ done: @c
     let model = LauncherModel(file.settings)
     var host: UIViewController?
     let view = LauncherView(m: model) {
-        guard host != nil else { return }
+        guard let current=host else { return }
+        front_ios_prepare_game(Unmanaged.passUnretained(current).toOpaque()){ready in
+        guard ready else{return}
         host = nil
         model.apply()
         dm_launch_transition()
@@ -257,10 +291,13 @@ public func dmShowLauncher(_ viewController: UnsafeMutableRawPointer, _ done: @c
             fputs("launcher: startup presentation dismissed; starting game\n", stderr)
             done()
         }
+        }
     }
     let h = GameHostingController(rootView: view)
     h.orientationOwner = parent
-    h.modalPresentationStyle = .fullScreen
+    // Keep the root's native display and hinge interactions attached. A full
+    // screen presentation removes its view and leaves its display role stale.
+    h.modalPresentationStyle = .overFullScreen
     host = h
     parent.present(h, animated: false)
     fputs("launcher: \(file.settings.count) settings shown\n", stderr)

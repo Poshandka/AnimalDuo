@@ -3,6 +3,7 @@ static NSString *resourceText(NSString *key){NSString *lang=getenv("DM_LANG")?@(
 @interface DMResourceInstallVC:UIViewController
 @property DMResourceStore *store;
 @property(copy) void (^ready)(void);
+@property(copy) void (^cancelAction)(void);
 @property UILabel *heading,*detail,*amount;
 @property UIProgressView *progress;
 @property UIButton *retry;
@@ -17,7 +18,8 @@ static NSString *resourceText(NSString *key){NSString *lang=getenv("DM_LANG")?@(
     self.detail=[UILabel new];self.detail.text=resourceText(@"This is only needed once. Future app updates can be small.");self.detail.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];self.detail.textColor=[UIColor colorWithWhite:.8 alpha:1];self.detail.textAlignment=NSTextAlignmentCenter;self.detail.numberOfLines=0;
     self.amount=[UILabel new];self.amount.textColor=UIColor.whiteColor;self.amount.textAlignment=NSTextAlignmentCenter;self.amount.font=[UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightRegular];
     self.progress=[UIProgressView new];self.retry=[UIButton buttonWithType:UIButtonTypeSystem];[self.retry setTitle:resourceText(@"Check again") forState:UIControlStateNormal];[self.retry addTarget:self action:@selector(beginInstallation) forControlEvents:UIControlEventTouchUpInside];
-    UIStackView *stack=[[UIStackView alloc]initWithArrangedSubviews:@[self.heading,self.detail,self.progress,self.amount,self.retry]];stack.axis=UILayoutConstraintAxisVertical;stack.spacing=22;stack.translatesAutoresizingMaskIntoConstraints=NO;[self.view addSubview:stack];
+    UIButton *back=[UIButton buttonWithType:UIButtonTypeSystem];[back setTitle:resourceText(@"Back") forState:UIControlStateNormal];[back addTarget:self action:@selector(goBack) forControlEvents:UIControlEventTouchUpInside];
+    UIStackView *stack=[[UIStackView alloc]initWithArrangedSubviews:@[self.heading,self.detail,self.progress,self.amount,self.retry,back]];stack.axis=UILayoutConstraintAxisVertical;stack.spacing=22;stack.translatesAutoresizingMaskIntoConstraints=NO;[self.view addSubview:stack];
     NSLayoutConstraint *width=[stack.widthAnchor constraintEqualToAnchor:self.view.widthAnchor multiplier:.85];width.priority=UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[[stack.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],[stack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],[stack.widthAnchor constraintLessThanOrEqualToConstant:460],[stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:28],[stack.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-28],width]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(resign:) name:UIApplicationWillResignActiveNotification object:nil];[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(active:) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -25,6 +27,7 @@ static NSString *resourceText(NSString *key){NSString *lang=getenv("DM_LANG")?@(
 - (void)viewDidAppear:(BOOL)animated{[super viewDidAppear:animated];[self beginInstallation];}
 - (void)resign:(NSNotification *)note{(void)note;self.cancelled=YES;}
 - (void)active:(NSNotification *)note{(void)note;[self beginInstallation];}
+- (void)goBack{self.finished=YES;self.cancelled=YES;UIApplication.sharedApplication.idleTimerDisabled=NO;if(self.cancelAction)self.cancelAction();}
 - (void)beginInstallation{
     if(self.busy || self.finished || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
     NSError *error=nil;
@@ -35,6 +38,7 @@ static NSString *resourceText(NSString *key){NSString *lang=getenv("DM_LANG")?@(
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{@autoreleasepool{
         NSError *failure=nil;BOOL ok=[self.store installWithProgress:^(uint64_t done,uint64_t total,NSUInteger files,NSUInteger count){(void)files;(void)count;dispatch_async(dispatch_get_main_queue(),^{self.progress.progress=total?(double)done/(double)total:0;self.amount.text=[NSString stringWithFormat:@"%@ / %@",[NSByteCountFormatter stringFromByteCount:done countStyle:NSByteCountFormatterCountStyleFile],[NSByteCountFormatter stringFromByteCount:total countStyle:NSByteCountFormatterCountStyleFile]];});} cancelled:^BOOL{return self.cancelled;} error:&failure];
         dispatch_async(dispatch_get_main_queue(),^{
+            if(self.finished)return;
             self.busy=NO;UIApplication.sharedApplication.idleTimerDisabled=NO;
             if(ok){self.finished=YES;self.ready();return;}
             self.retry.hidden=NO;

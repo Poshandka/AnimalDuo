@@ -1,0 +1,19 @@
+AnimalDuo 1.4 / application build 3.0.85 / game 3.0.3
+
+This source includes the complete local mobile update and the Mac/iPad remote
+companion host. It retains the original framework and component licenses.
+Phone mode provides map, pockets, Critterpedia and DIY without local game assets.
+Guarded pocket changes execute on the host; crafting and native item use remain
+inside the host game. Existing local Mac 3.0.81 hosts remain compatible.
+
+Build 3.0.85 adds the ordinary-phone shoulder fix from
+https://github.com/Poshandka/AnimalDuo/pull/3 on top of local build 3.0.84.
+360 controlled UIKit layout/state assertions and 13 orientation, comfort,
+resource, cloud-selection and documentation tests passed for that delivered app.
+The unsigned universal iOS app compiled and linked with SDK 27.2, minimum 26.0.
+Current candidate verification is recorded in SOURCE-REVIEW.json and the game
+note. Hosted checks must be read on the eventual release commit.
+
+Resources, saves, console keys, signing data, live pairing identities, cloud
+bookmarks, raw diagnostics, screenshots and local history are excluded.
+Source and checksums are distributed; build game resources outside this tree.

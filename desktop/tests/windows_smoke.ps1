@@ -51,15 +51,19 @@ print('Verified empty host, .NET Desktop, reader, SPIRV-Cross and translator.')
     & $python -I -B -X utf8 -c $checks $app
     if ($LASTEXITCODE -ne 0) { throw 'Runtime or package check failed.' }
 
+    $meta = (Get-Item -LiteralPath (Join-Path $app 'AnimalDuo.exe')).VersionInfo
+    if ($meta.FileMajorPart -ne 1 -or $meta.FileMinorPart -ne 4) {
+        throw 'Unexpected executable version.'
+    }
     $ui = Start-Process -FilePath (Join-Path $app 'AnimalDuo.exe') -WorkingDirectory $app -PassThru
     try {
         for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500
             $ui.Refresh()
             if ($ui.HasExited) { throw 'Desktop builder exited before displaying a window.' }
-            if ($ui.MainWindowTitle -like 'AnimalDuo *Windows*' -and $ui.Responding) { break }
+            if ($ui.MainWindowTitle -like 'AnimalDuo *1.4*Windows*' -and $ui.Responding) { break }
         }
-        if ($ui.MainWindowTitle -notlike 'AnimalDuo *Windows*' -or !$ui.Responding) {
+        if ($ui.MainWindowTitle -notlike 'AnimalDuo *1.4*Windows*' -or !$ui.Responding) {
             throw 'No responsive AnimalDuo main window.'
         }
         Write-Host 'Windows desktop builder opened its main window.'

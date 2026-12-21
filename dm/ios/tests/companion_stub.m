@@ -4,6 +4,9 @@
 + (instancetype)shared { return nil; }
 - (BOOL)supported { return NO; }
 - (NSDictionary *)snapshot { return @{}; }
+- (BOOL)remoteControlled {return NO;}
+- (void)setRemoteControlled:(BOOL)value {}
+- (void)performAction:(NSString *)name argument:(int64_t)value expected:(NSDictionary *)expected completion:(void (^)(BOOL,NSDictionary *))completion{completion(NO,@{});}
 - (void)start {}
 - (void)setVisible:(BOOL)value {}
 - (void)action:(NSString *)name argument:(int64_t)value {}

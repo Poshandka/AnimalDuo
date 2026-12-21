@@ -1,22 +1,22 @@
 # AnimalDuo
 
-**AnimalDuo 1.3** corresponds to application build **3.0.76** for game **3.0.3**. It improves companion interactions, refines portrait controls and the bottom dock, and puts the Today page's weather art in a circular badge. [Release notes](RELEASES/1.3.md)
+**AnimalDuo 1.4** corresponds to application build **3.0.85** for game **3.0.3**. An iPhone can now act as a remote companion for a running Mac or iPad game, with Map, Pockets, Critterpedia and DIY. This release improves page reuse, original-style presentation, startup stability and ordinary-phone shoulder alignment. [Release notes](RELEASES/1.4.md)
 
 [简体中文](README.md) · English · [English source guide](PUBLIC-SOURCE.md)
 
 AnimalDuo is an experimental open-source project providing compatibility support and interface enhancements for **Animal Crossing: New Horizons 3.0.3** on **iPad, iPhone and Apple Silicon Mac**.
 
-Its signature feature is an **iPad portrait companion display**, with live map, inventory and Critterpedia pages alongside resident management, island backups and save synchronization tools. These additions make everyday exploring, organizing and island life easier to manage with touch controls and across devices.
+Use the **local portrait companion** on iPad or an expanded Duo display, or keep the game running on a **Mac or iPad with an iPhone as its remote companion**. Resident management, island backups and save tools remain available within their existing platform scope.
 
 The project builds on **nxnative**, using the native-execution approach originating in **d2r-mobile**, and integrates the **Eden Duo** Animal Crossing companion module. Adapted game code runs natively on Apple silicon, with graphics calls translated to Metal.
 
-## Desktop Builder 1.2.1
+## Desktop Builder 1.4
 
-[Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-Windows-x64-Preview.zip) · [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-macOS-arm64.zip) · [Setup and checksums](desktop/README.md) · [Release notes](RELEASES/builder-1.2.1.md)
+[Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-Windows-x64-Preview.zip) · [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-macOS-arm64.zip) · [Setup and checksums](desktop/README.md) · [Release notes](RELEASES/1.4.md)
 
 Use your own authorized game files, the 3.0.3 update and local keys to build a standalone, unsigned **AnimalDuo 3.0.85** IPA for iOS 26 or iPadOS 26 and later. Allow at least 32 GiB of free space. Back up saves before signing and installing. The downloads exclude game content, keys and saves. Keep the resulting IPA private.
 
-The Windows preview runs without a Mac and requires [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). The Windows main window and bundled components passed native startup tests. End-to-end packaging has been validated on Mac. Builder versions are separate from the v1.3 application source release.
+The Windows preview runs without a Mac and requires [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). The Windows main window and bundled components passed native startup tests. End-to-end packaging has been validated on Mac. The builder and application share the 1.4 release number.
 
 | Select local files | Example progress |
 | --- | --- |
@@ -24,18 +24,24 @@ The Windows preview runs without a Mac and requires [Apple's Metal tools for Win
 
 ---
 
-**New in 1.3**
+**New in 1.4**
 
-- Companion interactions refresh when the new snapshot arrives. Rapid tab changes give the current page's images priority.
-- Portrait content keeps its original proportions and centers above the compact dock. Connecting a physical controller fills the companion backdrop edge to edge.
-- Portrait sticks and buttons follow the size controls. The main controls are spaced more evenly down the sides, with more room between Y and A.
-- Dock colors are calibrated, and the Today page shows the game's forecast art in one circular badge.
+- Build a personal IPA locally using the Mac or Windows desktop builder. The release includes both front ends and their original vector artwork.
 
-Local checks cover companion interactions, portrait controls, an unsigned iOS build and Mac startup. Physical-device switching latency has yet to be measured. [1.3 release notes](RELEASES/1.3.md)
+- Pair a phone with a running Mac or iPad game using a six-digit code on the same local network. The phone does not need local game assets or a save.
+- Browse and zoom the map; search, filter, move, swap and sort pocket items; inspect collection availability, caught/donated states, recipes and material deficits.
+- Preserve the original companion style in both phone orientations. Reuse page state and artwork, avoid redundant heartbeat work and retain the last view through a transient disconnection.
+- Fix controller-mode collection/DIY scrolling, startup save paths before resources exist, native settings/root presentation and regular-phone shoulder symmetry. [PR #3](https://github.com/Poshandka/AnimalDuo/pull/3)
+
+Local checks include 320 remote page visits and controlled startup/layout tests. Physical Wi-Fi handoff, multi-hour gameplay and complete Duo folding acceptance remain separate. [1.4 notes](RELEASES/1.4.md) · [1.3 history](RELEASES/1.3.md)
+
 
 ---
 
 **Features for everyday island life**
+
+- **Phone companion for Mac or iPad**
+  Map, Pockets, Critterpedia and DIY are read from the running game device. Guarded moves, swaps and sorting execute on that host. Recipe crafting and native item-use menus remain on the game device.
 
 - **iPad portrait companion**  
   Keep the full game view above and switch between Map, Pockets, Critterpedia, DIY, Today and NookPhone below, with the game and island information visible together.
@@ -76,11 +82,12 @@ The mobile chip baseline follows the renderer's Metal 4 requirement. The Mac row
 
 | Target platform | Main experience | Current validation |
 |---|---|---|
-| **iPad** | Portrait companion, landscape play, touch controls and management interfaces | Physical-device and extended testing of this build remain pending |
-| **iPhone** | Landscape play with touch or controller input | Physical-device and extended testing of this build remain pending |
-| **Apple Silicon Mac** | Native launcher and shared island saves | Current validation is primarily on an M4 Mac |
+| **iPad** | Local portrait companion, landscape play, management and remote-phone hosting | Native model/lifecycle checks pass; physical Wi-Fi and extended testing remain pending |
+| **iPhone** | Local landscape play or remote companion mode | Simulator UI, transport and controlled layout checks pass; physical-device acceptance remains pending |
+| **Duo** | Landscape cover and adaptive inner layout with a portrait half split | Current four-direction/fold acceptance is blocked by simulator startup; controlled layout checks do not clear cross-fold heading issues |
+| **Apple Silicon Mac** | Native game, shared island saves and remote-phone host | Local native-game and simulator-client validation on an M4 Mac |
 
-The Mac launcher does not currently include the resident-management interface, but it can load an island save edited on another platform. See the build documentation for system, toolchain and device requirements.
+The Mac launcher does not include the Swift resident-management interface. It can load an island save edited on another platform and serve its running game data to a paired phone. See the build documentation for system, toolchain and device requirements.
 
 The game retains its original target of approximately **30 fps**. Shader prewarming covers recorded scenes; other scenes may still require first-use compilation. Repeatedly entering and leaving houses has produced a loading timeout whose cause remains unresolved.
 
@@ -90,15 +97,26 @@ See the [Animal Crossing profile note](dm/games/01006F8002326000/README.md) for 
 
 ---
 
+**Use an iPhone as the companion**
+
+1. Run a compatible game host on Mac or iPad and enter the island. The 1.4 source includes the host; the existing local 3.0.81 Mac host is also compatible.
+2. On Mac, choose **Phone companion → Pair phone…**. On iPad, enable **iPhone companion for iPad** and generate a code.
+3. On the phone, open **Companion mode** in startup settings, select the game device and enter its six-digit code. Allow Local Network access on both devices.
+4. Keep the host game running. iPad sharing pauses in the background and reconnects on return; its local companion returns when the phone disconnects.
+
+The host executes inventory changes and saves progress. Remote DIY provides recipe and material information; crafting takes place in the game.
+
+---
+
 **Get the source and build**
 
-[Download 1.3 source](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.3) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/Poshandka/AnimalDuo)
+[Download 1.4 source](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-1.4-source.zip) · [All downloads and checksums](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/Poshandka/AnimalDuo)
 
-Use the `v1.3` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
+Use the `v1.4` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
 
-**The v1.3 download contains application source code.**
+**The source archive contains the host and desktop clients. Build and sign your own IPA locally.**
 
-Both 1.2 (build 3.0.68) and 1.3 (build 3.0.76) use game 3.0.3. Back up the complete save first. Use the same installation identity and application container to reuse compatible resources. A first installation needs matching game resources.
+Both 1.3 (build 3.0.76) and 1.4 (build 3.0.85) use game 3.0.3. The public 1.3 host predates phone-companion hosting; update the host for remote mode. Back up the complete save first. Use the same installation identity and application container to reuse compatible resources. A first installation needs matching game resources.
 
 Report problems with the [issue form](https://github.com/Poshandka/AnimalDuo/issues/new?template=bug_report.yml), including build, device/system and reproduction steps. Redact personal paths and device identifiers; do not attach saves, keys or signing material.
 

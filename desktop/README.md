@@ -1,10 +1,10 @@
-# AnimalDuo Builder 1.2.1
+# AnimalDuo Builder 1.4
 
-[Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-Windows-x64-Preview.zip) · [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-macOS-arm64.zip) · [SHA-256](SHA256SUMS) · [Release notes](../RELEASES/builder-1.2.1.md)
+[Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-Windows-x64-Preview.zip) · [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-macOS-arm64.zip) · [SHA-256](SHA256SUMS) · [Release notes](../RELEASES/1.4.md)
 
 [Windows 中文说明](Windows/README.txt) · [Mac 中文说明](Mac/README.txt)
 
-Build a private, unsigned IPA on your computer. The desktop builder targets AnimalDuo **3.0.85** for **iOS 26 / iPadOS 26** and later. It has its own version number. The [v1.3 source release](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.3) remains on 3.0.76.
+Build a private, unsigned IPA on your computer. The desktop builder targets AnimalDuo **3.0.85** for **iOS 26 / iPadOS 26** and later. Both the desktop builder and the [application source](../README.en.md) are part of [AnimalDuo 1.4](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4).
 
 | Choose local files | Building an IPA |
 | --- | --- |
@@ -50,7 +50,7 @@ iconutil -c icns temp/Helper.iconset -o build/Helper.icns
 On Windows, run the archive test from PowerShell 7. It checks the pinned archive, its file manifest, the blank host, Python modules, native .NET components, SPIRV-Cross and the main window. It needs no game files or Metal SDK. It opens and closes only its own temporary copy.
 
 ```powershell
-./tests/windows_smoke.ps1 -Archive C:\Downloads\AnimalDuo-Builder-1.2.1-Windows-x64-Preview.zip
+./tests/windows_smoke.ps1 -Archive C:\Downloads\AnimalDuo-Builder-1.4-Windows-x64-Preview.zip
 ```
 
 For the Apple-only host build, start with the supplied engine source, `make_host.py` and `src` in a separate working directory. See [component notices](NOTICES.txt) for layout, licenses and dependencies. Keep the desktop release downloads, unpacked engine and generated files out of Git.

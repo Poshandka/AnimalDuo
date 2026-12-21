@@ -39,10 +39,11 @@ static const EdenDsmodModuleApi *provider() {
     NSMutableOrderedSet *_failedImageKeys;
     NSDictionary *_inputGates;
     NSArray *_writeBuilds;
-    NSString *_romfs, *_trace;
+    NSString *_romfs, *_trace, *_localPage;
     uint64_t _sample, _command, _pressMask, _pressUntil, _pressGeneration, _moduleMask, _visibilityGeneration;
     NSUInteger _traceTick;
-    BOOL _visible, _moduleReady, _interactionSamplePending;
+    BOOL _visible, _localVisible, _remoteControlled, _moduleReady, _interactionSamplePending;
+    uint64_t _controlGeneration;
 }
 @property(atomic) BOOL visible;
 @property(atomic,copy) NSString *page;
@@ -128,7 +129,7 @@ static BOOL writePNG(NSData *rgba,NSUInteger w,NSUInteger h,NSString *path) {
         _worker=dispatch_queue_create("dm.companion.sample",DISPATCH_QUEUE_SERIAL);
         _assets=dispatch_queue_create("dm.companion.assets",DISPATCH_QUEUE_SERIAL);
         _latest=@{};_images=[NSCache new];_images.totalCostLimit=64u<<20;_images.countLimit=1024;_failedImages=[NSMutableDictionary new];_failedImageKeys=[NSMutableOrderedSet new];
-        _page=@"map";_api=provider();
+        _page=@"map";_localPage=@"map";_api=provider();
         NSString *config=[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"dm/companion.json"];
         if(![NSFileManager.defaultManager fileExistsAtPath:config] && getenv("DM_NVN_SHMAP"))config=[[@(getenv("DM_NVN_SHMAP")) stringByDeletingLastPathComponent]stringByAppendingPathComponent:@"companion.json"];
         id parsed=[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:config] ?: NSData.data options:0 error:nil];
@@ -155,8 +156,34 @@ static BOOL writePNG(NSData *rgba,NSUInteger w,NSUInteger h,NSString *path) {
     NSNumber *n=self.snapshot[key];return [n isKindOfClass:NSNumber.class] ? n.longLongValue : value;
 }
 - (void)setVisible:(BOOL)visible {
-    @synchronized(self){if(_visible!=visible)++_visibilityGeneration;_visible=visible;if(!visible){_pressMask=0;_pressUntil=0;_moduleMask=0;++_pressGeneration;dm_companion_input_reset();}}
+    @synchronized(self){_localVisible=visible;BOOL effective=_remoteControlled || visible;if(_visible!=effective)++_visibilityGeneration;_visible=effective;if(!effective){_pressMask=0;_pressUntil=0;_moduleMask=0;++_pressGeneration;dm_companion_input_reset();}}
     dispatch_async(_worker,^{[self refreshSampling];});
+}
+- (BOOL)remoteControlled { @synchronized(self){return _remoteControlled;} }
+- (void)setRemoteControlled:(BOOL)controlled {
+    uint64_t generation;
+    @synchronized(self){
+        if(_remoteControlled==controlled)return;
+        _remoteControlled=controlled;generation=++_controlGeneration;++_visibilityGeneration;
+        _visible=controlled || _localVisible;_pressMask=0;_pressUntil=0;_moduleMask=0;++_pressGeneration;dm_companion_input_reset();
+        _latest=@{};
+    }
+    dispatch_async(_worker,^{
+        @synchronized(self){if(generation!=self->_controlGeneration)return;}
+        // An ownership change retires any old inventory drive before a new
+        // consumer can select its page. Completed atomic writes remain valid.
+        if(self->_instance && self->_extensions && self->_extensions->on_action){
+            self->_extensions->on_action(self->_instance,"bag_cancel",0);
+            {
+                self.page=controlled?@"map":self->_localPage;
+                NSUInteger page=[@[@"map",@"bag",@"critters",@"diy",@"today",@"phone"]indexOfObject:self.page];
+                self->_extensions->on_action(self->_instance,"ui_open",page<6?page+1:1);
+            }
+        }else self.page=controlled?@"map":self->_localPage;
+        @synchronized(self){if(generation!=self->_controlGeneration)return;}
+        [self refreshSampling];[self sample];
+    });
+    dispatch_async(dispatch_get_main_queue(),^{[NSNotificationCenter.defaultCenter postNotificationName:@"DmCompanionOwnerChanged" object:self];});
 }
 - (BOOL)visible { @synchronized(self){return _visible;} }
 - (void)refreshSampling {
@@ -171,7 +198,7 @@ static BOOL writePNG(NSData *rgba,NSUInteger w,NSUInteger h,NSString *path) {
 - (void)start {
     @synchronized(self){
         if(_timer || !self.supported)return;
-        self.visible=YES;
+        if(!_remoteControlled)self.visible=YES;
         _timer=dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,0,0,_worker);
         dispatch_source_set_timer(_timer,DISPATCH_TIME_NOW,50*NSEC_PER_MSEC,5*NSEC_PER_MSEC);
         __weak DMCompanion *weak=self;dispatch_source_set_event_handler(_timer,^{@autoreleasepool{[weak sample];}});
@@ -250,13 +277,14 @@ static BOOL writePNG(NSData *rgba,NSUInteger w,NSUInteger h,NSString *path) {
     }
 }
 - (void)action:(NSString *)name argument:(int64_t)argument {
-    if(!name.length || name.length>128)return;
+    if(!name.length || name.length>128 || self.remoteControlled)return;
+    uint64_t controlGeneration;@synchronized(self){controlGeneration=_controlGeneration;}
     if([name hasPrefix:@"host.press."]){
         NSString *gate=[@"pdrv." stringByAppendingString:[name substringFromIndex:11]];
         uint64_t generation,duration=(uint64_t)MAX(50,MIN(500,argument));
         @synchronized(self){
             uint64_t press=[_inputGates[gate]unsignedLongLongValue];
-            if(!_visible || !press)return;
+            if(!_visible || _remoteControlled || !press)return;
             _pressMask=press;_pressUntil=tick(nullptr)+duration;generation=++_pressGeneration;
             // Button edges must not wait for a passive page's 500 ms data timer.
             dm_companion_input(_moduleMask|_pressMask);
@@ -272,14 +300,30 @@ static BOOL writePNG(NSData *rgba,NSUInteger w,NSUInteger h,NSString *path) {
         });
         return;
     }
-    if([name isEqual:@"ui_open"] && argument>=1 && argument<=6)self.page=@[@"map",@"bag",@"critters",@"diy",@"today",@"phone"][argument-1];
     dispatch_async(_worker,^{
+        @synchronized(self){if(self->_remoteControlled || controlGeneration!=self->_controlGeneration)return;}
+        if([name isEqual:@"ui_open"] && argument>=1 && argument<=6){self.page=@[@"map",@"bag",@"critters",@"diy",@"today",@"phone"][argument-1];self->_localPage=self.page;}
         [self refreshSampling];
         if(!self->_instance || !self->_extensions || !self->_extensions->on_action)return;
         BOOL accepted=self->_extensions->on_action(self->_instance,name.UTF8String,argument);
         if(accepted && [name isEqual:@"ui_open"] && argument>=1 && argument<=6)self.page=@[@"map",@"bag",@"critters",@"diy",@"today",@"phone"][argument-1];
         if(accepted)self->_interactionSamplePending=YES;
         else fprintf(stderr,"companion: action refused: %s\n",name.UTF8String);
+    });
+}
+- (void)performAction:(NSString *)name argument:(int64_t)argument expected:(NSDictionary *)expected completion:(void (^)(BOOL,NSDictionary *))completion {
+    uint64_t generation;@synchronized(self){generation=_controlGeneration;}
+    dispatch_async(_worker,^{
+        @synchronized(self){if(!self->_remoteControlled || generation!=self->_controlGeneration){completion(NO,self->_latest);return;}}
+        BOOL pageAction=[name isEqual:@"ui_open"] && argument>=1 && argument<=6;
+        if(pageAction)self.page=@[@"map",@"bag",@"critters",@"diy",@"today",@"phone"][argument-1];
+        [self sample];
+        NSDictionary *fresh=self.snapshot;
+        for(NSString *key in expected)if(![expected[key]isEqual:fresh[key]]){completion(NO,fresh);return;}
+        if(!self.visible || !self->_instance || !self->_extensions || !self->_extensions->on_action){completion(pageAction,fresh);return;}
+        BOOL accepted=self->_extensions->on_action(self->_instance,name.UTF8String,argument);
+        if(accepted && [name isEqual:@"ui_open"] && argument>=1 && argument<=6)self.page=@[@"map",@"bag",@"critters",@"diy",@"today",@"phone"][argument-1];
+        [self refreshSampling];[self sample];completion(accepted,self.snapshot);
     });
 }
 - (void)image:(NSString *)key completion:(void (^)(NSData *,NSUInteger,NSUInteger))completion {

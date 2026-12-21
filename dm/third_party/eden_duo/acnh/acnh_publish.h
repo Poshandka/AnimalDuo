@@ -181,6 +181,8 @@ private:
 
     Out o_static, o_clock, o_map, o_bag, o_crit, o_diy, o_today, o_phone, o_status;
     std::vector<int> crit_rows; ///< catalog critter indices shown (kind crit_kind, filtered)
+    uint64_t crit_hours_key = 0;
+    std::unordered_map<uint16_t, uint32_t> crit_hours; ///< Current month/hemisphere only; bounded by one book.
     std::array<std::vector<uint16_t>, 3>
         book_items; ///< Critterpedia lists (PictureBook BYML item ids)
     bool book_tried = false;

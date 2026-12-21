@@ -17,7 +17,7 @@ GAME_H = gen/$(GAME)/game_profile.h
 -include $(GAME_DIR)/companion.mk
 CFLAGS=-O1 -g -Wall -Wno-unused-function
 # Service-layer takeover hle_*.c files are included by wildcard: adding a file does not touch this line (avoids merge conflicts)
-SRC=main.c loader.c hle.c crash.c probe.c thread.c memstat.m performance_apple.m haptics_apple.m save_sync_apple.m save_sync_mac.m $(sort $(wildcard hle_*.c)) front_mac.m entry.S $(COMPANION_C)
+SRC=main.c loader.c hle.c crash.c probe.c thread.c memstat.m performance_apple.m haptics_apple.m save_sync_apple.m save_sync_mac.m remote_companion.m remote_companion_mac.m $(sort $(wildcard hle_*.c)) front_mac.m entry.S $(COMPANION_C)
 CXX_SRC=companion_apple.mm $(COMPANION_CXX)
 CXX_HEADERS=$(wildcard ../third_party/eden_duo/acnh/*.h ../third_party/eden_duo/acnh/*.inc ../third_party/eden_duo/acnh/third_party/*.h ../third_party/eden_duo/core/mods/*.h ../third_party/eden_duo/core/mods/modules/*.h ../third_party/eden_duo/bc_decoder/*.h ../third_party/eden_duo/stb/*.h ../third_party/zstd/*.h ../third_party/zstd/common/*.h ../third_party/zstd/decompress/*.h) companion.h companion_apple.h
 CXX_OBJ=$(foreach s,$(CXX_SRC),gen/companion/$(GAME)/$(notdir $(basename $(s))).o)
@@ -65,7 +65,7 @@ endif
 .PHONY: FORCE
 FORCE:
 dmhost: $(SRC) $(wildcard *.inc) $(GFX) ../third_party/stb_vorbis/stb_vorbis.c dm.h hle.h hle_lan.h hle_socket.h lan_wait_text_apple.h dm_input.h pad_slots.h hle_haptics.h haptics_apple.h front.h $(GFX_H) $(GAME_H) $(GAME_STAMP) $(VPX_LIB) $(CXX_LIB)
-	clang $(CFLAGS) $(COMPANION_INCLUDES) $(COMPANION_DEFS) -I../gfx/nvn/include -I../third_party/vulkan-headers/include -I$(dir $(GAME_H)) -I$(VPX) -I../third_party/stb_vorbis -fobjc-arc -o $@ $(SRC) $(GFX) $(VPX_LIB) $(CXX_LIB) -lc++ -framework Cocoa -framework QuartzCore -framework Metal -framework MetalFX -framework GameController -framework CoreHaptics -framework AudioToolbox -framework VideoToolbox -framework CoreMedia -framework CoreVideo -framework ImageIO -framework UniformTypeIdentifiers
+	clang $(CFLAGS) $(COMPANION_INCLUDES) $(COMPANION_DEFS) -I../gfx/nvn/include -I../third_party/vulkan-headers/include -I$(dir $(GAME_H)) -I$(VPX) -I../third_party/stb_vorbis -fobjc-arc -o $@ $(SRC) $(GFX) $(VPX_LIB) $(CXX_LIB) -lc++ -framework Cocoa -framework QuartzCore -framework Metal -framework MetalFX -framework GameController -framework CoreHaptics -framework AudioToolbox -framework VideoToolbox -framework CoreMedia -framework CoreVideo -framework ImageIO -framework UniformTypeIdentifiers -framework Network -framework Security
 clean:   # the host and everything make generates for it (gen/: the profile headers, the game stamp and the libvpx build; dmhost_* and *.dSYM beside them, as in .gitignore)
 	rm -rf gen dmhost dmhost_* *.dSYM
 .PHONY: clean

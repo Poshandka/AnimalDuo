@@ -20,6 +20,8 @@
 #include "DisplayOrientation.h"
 #include <stdatomic.h>
 #import "companion_apple.h"
+#import "RemoteCompanionHost.h"
+#import "NativePresentationOrientation.h"
 void *dm_companion_view_controller(void);
 void dm_companion_ui_state(int hidden,int physical,int presented);
 void dm_companion_ui_dock_insets(double left,double right,double bottom);
@@ -53,6 +55,7 @@ int front_controls_outer_display(void) {
     return atomic_load(&g_display_policy_known)?atomic_load(&g_outer_display):0;
 }
 UIInterfaceOrientationMask front_ios_orientation_mask(void) {
+    if(dm_native_presentation_active())return UIInterfaceOrientationMaskAll;
     if(!DMCompanion.shared.supported || front_controls_full_canvas())return UIInterfaceOrientationMaskLandscape;
     return UIInterfaceOrientationMaskAll;
 }
@@ -72,6 +75,7 @@ void dm_gamepad_select_layout(int layout);
 CGRect dm_gamepad_settings_rect(UIView *parent);
 CGFloat dm_gamepad_settings_icon_size(void);
 void front_ios_boot(void);
+void front_ios_prepare_game(void *viewController,void (^completion)(BOOL));
 int front_ios_boot_ok(void);
 bool dm_show_launcher(void *view_controller, void (*done)(void));   // Launcher.swift: false = no launcher (no dm/launcher.json, or DM_LAUNCHER=0)
 
@@ -233,13 +237,6 @@ void dm_companion_ui_activity(int source,int busy) {
         [self.view addInteraction:hinge];
     }
 #endif
-    if (!front_ios_boot_ok()) {   // No game files: show a hint and do not start the host
-        UILabel *lb = [[UILabel alloc] initWithFrame:CGRectInset(self.view.bounds, 40, 40)];
-        lb.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        lb.numberOfLines = 0; lb.textAlignment = NSTextAlignmentCenter; lb.textColor = UIColor.whiteColor;
-        lb.text = @"Game files not found.\nPut the RomFS folder into this App's Documents as \"romfs\" (Files app), then restart.";
-        [self.view addSubview:lb]; return;
-    }
     front_ios_audio_watch();
     NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(presentationChanged:) name:@"DmTouchProfileChanged" object:nil];
@@ -258,6 +255,7 @@ static void front_controls_defaults(void) {
 }
 - (void)startGame {
     if (self.game) return;
+    dm_native_game_started();
     front_controls_defaults();
     front_hud_env();   // before the game view makes its device (an env file's DM_METAL_HUD sets it in main.m already)
     self.game = [[DmGameView alloc] initWithFrame:self.view.bounds];
@@ -354,6 +352,10 @@ static void front_controls_defaults(void) {
     NSString *(^tr)(NSString*)=^NSString*(NSString*k){return [strings localizedStringForKey:k value:k table:@"Companion"];};
     NSArray *titles=@[tr(@"Auto fade"),tr(@"Always show"),tr(@"Direct touch")];NSMutableArray *actions=[NSMutableArray new];
     __weak DmRootVC *weak=self;
+    if(DMRemoteCompanionHost.shared.supported){
+        NSString *title=[strings localizedStringForKey:@"iPhone companion for iPad" value:@"iPhone companion for iPad" table:@"RemoteCompanion"];
+        [actions addObject:[UIAction actionWithTitle:title image:[UIImage systemImageNamed:@"iphone"] identifier:nil handler:^(UIAction *a){(void)a;if(weak)dm_remote_host_show((__bridge void *)weak);}]];
+    }
     for(int i=0;i<3;i++){
         UIAction *a=[UIAction actionWithTitle:titles[i] image:nil identifier:nil handler:^(UIAction *a){
             [weak.game cancelNativeTouches];
@@ -537,9 +539,9 @@ static void front_controls_defaults(void) {
 }
 - (void)viewDidAppear:(BOOL)a {
     [super viewDidAppear:a];
-    if (self.launched || !front_ios_boot_ok()) return;
+    if (self.launched) return;
     self.launched = YES; g_root = self;
-    if (!dm_show_launcher((__bridge void *)self, launcher_done)) [self startGame];   // the settings screen first (Launcher.swift), when the app has one
+    if (!dm_show_launcher((__bridge void *)self, launcher_done))front_ios_prepare_game((__bridge void *)self,^(BOOL ready){if(ready)[self startGame];});
 }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {

@@ -195,7 +195,7 @@ struct EdenFrame {
     let bindings:EdenBindings,page:String,nodes:[EdenNode],scrolls:[[String:Any]]
     let extraWidth: Double
     private let extraRecipeColumns: Int
-    private let wideRecipes: Bool
+    private let scrollViewports: [String:CGRect]
     static func substitution(_ s:String,_ i:Int)->String {
         var r=s.replacingOccurrences(of:"{i}",with:String(i))
         while let a=r.range(of:"{i+"),let z=r[a.upperBound...].firstIndex(of:"}"),let n=Int(r[a.upperBound..<z]) {r.replaceSubrange(a.lowerBound...z,with:String(i+n))}
@@ -220,7 +220,6 @@ struct EdenFrame {
                 && b.value($0["cols"]) == 5 && b.value($0["row_h"]) == 188
         }
         let expandRecipes = canExpandRecipes && extraWidth > 0
-        wideRecipes = expandRecipes
         let recipeColumns = expandRecipes ? Int(extraWidth / 130) : 0
         extraRecipeColumns = recipeColumns
         let activeScrolls = authoredScrolls.filter { spec in
@@ -233,12 +232,17 @@ struct EdenFrame {
             return expanded
         }
         scrolls = activeScrolls
-        let offsets = Dictionary(activeScrolls.compactMap { spec -> (String,Double)? in
+        let geometry = Dictionary(activeScrolls.compactMap { spec -> (String,(dx:Double, viewport:CGRect, offset:Double))? in
             guard let id = spec["id"] as? String else { return nil }
-            let factor = id == "diy" ? 5.0 / Double(5 + recipeColumns) : 1
+            let reflowed = id == "diy" && expandRecipes
+            let factor = reflowed ? 5.0 / Double(5 + recipeColumns) : 1
+            let dx = reflowed ? 0 : extraWidth/2
+            let viewport = Self.rectangle(spec["rect"]).offsetBy(dx:dx,dy:0)
             let limit = Self.scrollLimit(spec,b)
-            return (id, min(limit, max(0, (local["@scroll:"+id] ?? 0) * factor)))
+            let offset = min(limit, max(0, (local["@scroll:"+id] ?? 0) * factor))
+            return (id, (dx, viewport, offset))
         }, uniquingKeysWith: { first,_ in first })
+        scrollViewports = geometry.mapValues { $0.viewport }
         var result:[EdenNode]=[]
         for template in manifest.widgets[page] ?? [] {
             let index=template.index,limit=template.limit
@@ -256,20 +260,18 @@ struct EdenFrame {
                 rect.origin.x+=Double(i%cols)*step;rect.origin.y+=Double(i/cols)*b.value(d["repeat_row_dy"])
                 if let k=d["x_bind"] as? String{rect.origin.x+=b.number(k)*((d["x_scale"] as? NSNumber)?.doubleValue ?? 1)}
                 if let k=d["y_bind"] as? String{rect.origin.y+=b.number(k)*((d["y_scale"] as? NSNumber)?.doubleValue ?? 1)}
-                if extraWidth > 0 {
+                if let id=d["scroll"] as? String {
+                    guard let scroll=geometry[id] else{continue}
+                    // A row can start below the dock in list coordinates. Its
+                    // artwork and hit target both move with the list viewport.
+                    clip=scroll.viewport
+                    rect.origin.x+=scroll.dx
+                    rect.origin.y-=scroll.offset
+                    if rect.height>0 && !scroll.viewport.intersects(rect){continue}
+                } else if extraWidth > 0 {
                     rect = Self.wideRect(rect, kind:d["type"] as? String ?? "rect",
                                          index:index, page:page, width:extraWidth,
                                          widePockets:manifest.widePockets, wideRecipes:expandRecipes)
-                }
-                if let s=d["scroll"] as? String {
-                    guard let scroll=scrolls.first(where:{$0["id"] as? String==s}) else{continue}
-                    if let k=scroll["show_bind"] as? String,b.number(k)==0{continue}
-                    clip=Self.rectangle(scroll["rect"])
-                    if s != "diy" || !expandRecipes {
-                        clip = clip?.offsetBy(dx:extraWidth/2,dy:0)
-                    }
-                    rect.origin.y-=offsets[s] ?? 0
-                    if let clip,rect.height>0 && !clip.intersects(rect){continue}
                 }
                 result.append(EdenNode(id:index*256+i,data:d,rect:rect,clip:clip))
             }
@@ -278,15 +280,15 @@ struct EdenFrame {
         // and modal blockers. A separate final paint pass leaked them over sheets.
         let widgets=p["widgets"] as? [[String:Any]] ?? []
         for spec in scrolls {
-            guard let id=spec["id"] as? String,
+            guard let id=spec["id"] as? String,let scroll=geometry[id],
                   let last=widgets.lastIndex(where: { $0["scroll"] as? String == id }) else { continue }
-            let r=Self.rectangle(spec["rect"]).offsetBy(dx:id == "diy" && expandRecipes ? 0 : extraWidth/2,dy:0)
+            let r=scroll.viewport
             let cols=max(1,b.value(spec["cols"]))
             let total=ceil(b.number(spec["count_bind"] as? String ?? "")/cols)*b.value(spec["row_h"])
             let width=min(r.width,max(0,b.value(spec["bar_w"])))
             guard r.height>0,width>0,total>r.height,total.isFinite else { continue }
             let height=min(r.height,max(30,r.height*r.height/total))
-            let fraction=(offsets[id] ?? 0)/(total-r.height)
+            let fraction=scroll.offset/(total-r.height)
             let track=CGRect(x:r.maxX-width,y:r.minY,width:width,height:r.height)
             let thumb=CGRect(x:track.minX,y:r.minY+fraction*(r.height-height),width:width,height:height)
             for (offset,rect,color) in [(254,track,spec["bar_track"]),(255,thumb,spec["bar"])] {
@@ -304,8 +306,7 @@ struct EdenFrame {
         id == "diy" ? 5.0 / Double(5 + extraRecipeColumns) : 1
     }
     func scrollRect(_ spec:[String:Any]) -> CGRect {
-        let reflowed = spec["id"] as? String == "diy" && wideRecipes
-        return Self.rectangle(spec["rect"]).offsetBy(dx:reflowed ? 0 : extraWidth/2,dy:0)
+        scrollViewports[spec["id"] as? String ?? ""] ?? .zero
     }
     func sections(_ nodes:[EdenNode]) -> (body:[EdenNode], footer:[EdenNode]) {
         let dock=bindings.manifest.footerWidgets[page]
@@ -340,7 +341,6 @@ struct EdenFrame {
             if rect.minY >= 244 && rect.minY < 948 {
                 if index == 521 { shift = width/2 }
                 else if (522..<788).contains(index) { shift = width }
-                else if (518..<521).contains(index) { shift = 0 }
             }
             if (516...517).contains(index) { shift = width }
         case "map":
@@ -805,7 +805,8 @@ private func edenLabelKey(_ text:String,_ scale:Double,_ color:Any?)->String {
             let layout=EdenSurfaceLayout(geometry.size)
             #endif
             let f=EdenFrame(model:model,manifest:manifest,local:local,extraWidth:layout.extraWidth)
-            let (bodyNodes,footerNodes)=f.sections(renderNodes(f))
+            let (bodyNodes,allFooterNodes)=f.sections(renderNodes(f))
+            let footerNodes=model.remoteMode ? []:allFooterNodes
             let hasDock=footerNodes.contains(where: { $0.isDockArtwork })
             let navNodes=footerNodes.filter { !$0.isDockArtwork }
             let artwork=layout.bodyArtwork(bodyNodes)
@@ -888,6 +889,22 @@ private func edenLabelKey(_ text:String,_ scale:Double,_ color:Any?)->String {
                 _ in images.trim(); images.request(keys,model)
             }
             #endif
+            .overlay {
+                if model.remoteMode {
+                    HStack(spacing:0){
+                        ForEach([CompanionPage.map,.bag,.critters],id:\.rawValue){page in
+                            Button{model.select(page)}label:{
+                                VStack(spacing:3){Image(systemName:page.symbol).font(.title3);Text(page.title).font(.caption)}
+                                    .frame(maxWidth:.infinity,maxHeight:.infinity)
+                                    .foregroundStyle(model.page==page ? Color(red:0.12,green:0.46,blue:0.34):Color.secondary)
+                            }.buttonStyle(.plain).accessibilityIdentifier("remote.tab.\(page.rawValue)")
+                                .accessibilityAddTraits(model.page==page ? .isSelected:[])
+                        }
+                    }.background(Color(red:1,green:0.985,blue:0.91))
+                    .frame(width:layout.footer.width,height:layout.footer.height)
+                    .position(x:layout.footer.midX,y:layout.footer.midY)
+                }
+            }
         }
         .onChange(of:dragTouch){active in
             guard !active else { return }

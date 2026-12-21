@@ -35,6 +35,8 @@ int main(int argc,char **argv){@autoreleasepool{
     if(override)setenv("DM_ROOT",expected.fileSystemRepresentation,1);
     [NSUserDefaults.standardUserDefaults setVolatileDomain:@{@"DmPerformanceRecord":@(enabled)} forName:NSArgumentDomain];
     BOOL booted=boot_env();
+    BOOL deferred=preloadRoot==nil;
+    if(booted)booted=boot_game_paths();
     NSURL *folder=[[NSURL fileURLWithPath:expected isDirectory:YES]URLByAppendingPathComponent:@"performance" isDirectory:YES];
     dm_performance_presented(1);
     NSUInteger immediateFiles=[fm contentsOfDirectoryAtURL:folder includingPropertiesForKeys:nil options:0 error:nil].count;
@@ -51,7 +53,7 @@ int main(int argc,char **argv){@autoreleasepool{
             if([row[@"event"]isEqual:@"window"]){windows++;validRows&=fabs([row[@"fps"]doubleValue]-30)<.01 && [row[@"footprint_bytes"]unsignedLongLongValue]>0;}
         }
     }
-    BOOL rootReady=[preloadRoot isEqual:expected],browserReady=[NSProcessInfo.processInfo.environment[@"DM_ROOT"]isEqual:expected];
+    BOOL rootReady=deferred && [preloadRoot isEqual:expected],browserReady=[NSProcessInfo.processInfo.environment[@"DM_ROOT"]isEqual:expected];
     BOOL saved=enabled ? files.count==1 && windows==1 && validRows:files.count==0;
     BOOL ok=booted && rootReady && browserReady && saved && immediateFiles==(enabled?1:0);
     NSDictionary *result=@{@"status":ok?@"PASS":@"FAIL",@"mode":@(argv[2]),@"booted":@(booted),@"root_ready_before_preload":@(rootReady),@"browser_root_ready":@(browserReady),@"report_files_after_first_frame":@(immediateFiles),@"report_files":@(files.count),@"complete_windows":@(windows),@"valid_rows":@(validRows),@"recording_opt_in":@(enabled)};

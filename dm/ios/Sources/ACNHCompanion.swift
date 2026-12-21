@@ -37,15 +37,21 @@ struct CompanionMarker: Identifiable {
     @Published var externalController = false
     @Published var dockInsets = EdgeInsets()
     @Published private(set) var presented = true
+    @Published private(set) var remoteOccupied=false
     var uiActivity: ((Int, Bool) -> Void)?
+    var remoteMode=false
+    var remotePages:Set<Int>=[1,2,3]
     private var nativeActivity = false
     private let read: Reader
     private let send: Sender
     let load: ImageLoader
     private var timer: Timer?
     private var interactionSamples: AnyCancellable?
+    private var ownership:AnyCancellable?
     private let native: DMCompanion?
-    init(reader: Reader? = nil, sender: Sender? = nil, images: ImageLoader? = nil) {
+    private let polling:Bool
+    init(reader: Reader? = nil, sender: Sender? = nil, images: ImageLoader? = nil, polling:Bool=true) {
+        self.polling=polling
         let engine = reader == nil ? DMCompanion.shared() : nil
         native = engine
         read = reader ?? { engine?.snapshot as? [String: Any] ?? [:] }
@@ -55,6 +61,9 @@ struct CompanionMarker: Identifiable {
             engine.image(key) { data, w, h in completion(data, Int(w), Int(h)) }
         }
         if let engine {
+            remoteOccupied=engine.remoteControlled
+            ownership=NotificationCenter.default.publisher(for:Notification.Name("DmCompanionOwnerChanged"),object:engine)
+                .sink{[weak self] _ in Task{@MainActor in self?.ownershipChanged()}}
             interactionSamples = NotificationCenter.default.publisher(for: Notification.Name("DmCompanionInteractionSampled"), object: engine)
                 .sink { [weak self] _ in Task { @MainActor in self?.poll() } }
         }
@@ -64,14 +73,14 @@ struct CompanionMarker: Identifiable {
     }
     private func schedulePolling() {
         timer?.invalidate();timer=nil
-        guard presented else { return }
+        guard presented && polling && !remoteOccupied else { return }
         let interval:TimeInterval = [.map,.bag,.phone].contains(page) ? 0.2 : 0.5
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in Task { @MainActor in self?.poll() } }
         if let timer { RunLoop.main.add(timer, forMode: .common) }
     }
     deinit { timer?.invalidate() }
     func poll() {
-        guard presented else { return }
+        guard presented && !remoteOccupied else { return }
         let next = read()
         if !(next as NSDictionary).isEqual(to: values) { values = next }
         let name=text("island.name")
@@ -86,16 +95,23 @@ struct CompanionMarker: Identifiable {
         // Route transitions through the owner of polling and native visibility.
         if self.presented != presented { visible(presented) }
     }
-    func select(_ next: CompanionPage) { if page == .bag && next != .bag { action("bag_cancel", 0) }; page = next; updateNativeActivity(); action("ui_open", next.rawValue);schedulePolling();poll() }
+    private func ownershipChanged(){
+        let occupied=native?.remoteControlled ?? false
+        guard remoteOccupied != occupied else{return}
+        remoteOccupied=occupied;values=[:];schedulePolling()
+        if occupied{nativeActivity=false;uiActivity?(4,false)}else{poll()}
+    }
+    func select(_ next: CompanionPage) { if remoteOccupied || (remoteMode && !remotePages.contains(next.rawValue)){return};if page == .bag && next != .bag { action("bag_cancel", 0) }; page = next; updateNativeActivity(); action("ui_open", next.rawValue);schedulePolling();poll() }
     func updateNativeActivity(force: Bool = false) {
         let busy = page == .bag && (number("bag.native.open") != 0 || number("bag.busy") != 0)
             || page == .phone && (values["pdrv.idle"] as? NSNumber)?.intValue == 0
         if force || busy != nativeActivity {nativeActivity=busy;uiActivity?(4,busy)}
     }
-    func action(_ name: String, _ value: Int) { send(name, Int64(value)) }
+    func action(_ name: String, _ value: Int) { if !remoteOccupied{send(name, Int64(value))} }
     func pocketToken(_ slot: Int) -> String { text("bag.\(slot).token") }
     private func validToken(_ token: String) -> Bool { token.utf8.count == 16 && token.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } }
     func movePocket(from: Int, to: Int, expected: String) -> Bool {
+        guard !remoteOccupied else{return false}
         let fresh = read()
         let slots = min(40, max(0, (fresh["bag.slots"] as? NSNumber)?.intValue ?? 0))
         guard from >= 0, to >= 0, from < slots, to < slots,
@@ -146,7 +162,12 @@ struct CompanionMarker: Identifiable {
 
 struct ACNHCompanionView: View {
     @ObservedObject var model: CompanionModel
-    var body: some View { EdenCompanionView(model: model) }
+    var body: some View {
+        if model.remoteOccupied {
+            VStack(spacing:14){Image(systemName:"iphone.and.arrow.forward").font(.largeTitle);Text(companionText("iPhone is using the companion")).font(.headline);Text(companionText("Use the phone to view the map, Critterpedia and pockets. This panel returns when the phone disconnects.")).font(.callout).multilineTextAlignment(.center)}
+                .padding(30).frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(red:1,green:0.945,blue:0.765))
+        }else{EdenCompanionView(model:model)}
+    }
 }
 
 #if os(iOS)

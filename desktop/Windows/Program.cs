@@ -35,7 +35,7 @@ internal sealed class Builder : Form {
     internal float ScaleFactor {get;private set;}=1;
 
     public Builder() {
-        Text="AnimalDuo 转译助手   ·   Windows 预览版";
+        Text="AnimalDuo 转译助手 1.4   ·   Windows 预览版";
         BackColor=Island.Cream;
         FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false;AllowDrop=true;AutoScaleMode=AutoScaleMode.None;
@@ -137,7 +137,7 @@ internal sealed class Builder : Form {
         g.DrawImage(backdrop,new RectangleF(0,0,704,578));
         Island.Text(g,"转译助手",new(47,98,98,30),14,Island.Cocoa,true,true);
         Island.Text(g,"iPhone / iPad",new(145,98,118,30),14,Island.Cocoa,true,true);
-        Island.Text(g,"3.0.85",new(263,98,69,30),14,Island.Cocoa,true,true);
+        Island.Text(g,"v1.4",new(263,98,69,30),14,Island.Cocoa,true,true);
         for(int i=0;i<3;i++){
             int y=172+i*71;
             if(i==0 && drop){

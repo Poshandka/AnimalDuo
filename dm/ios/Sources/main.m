@@ -20,6 +20,7 @@ void front_ios_geometry_changed(void);
 static char *g_argv[4]; static int g_argc;
 static DMResourceStore *g_resources;
 static int boot_game_paths(void);
+static BOOL g_paths_ready;
 static NSString *game_resource(NSString *path){
     NSURL *base=g_resources?g_resources.directory:[NSURL fileURLWithPath:NSBundle.mainBundle.resourcePath isDirectory:YES];
     return [base URLByAppendingPathComponent:path].path;
@@ -63,6 +64,11 @@ static int boot_env(void) {
     // Shared diagnostics and their launcher browser need the same writable root
     // before preload or UIKit starts. Explicit environment-file roots still win.
     setenv("DM_ROOT", doc.fileSystemRepresentation, 0);
+    // Settings and save management exist before game resources or guest preload.
+    // Keep relative player overrides anchored to Documents in both modes.
+    chdir(doc.fileSystemRepresentation);
+    setenv("DM_SAVE", [doc stringByAppendingPathComponent:@"save"].fileSystemRepresentation, 0);
+    setenv("DM_TEMP", [doc stringByAppendingPathComponent:@"temp"].fileSystemRepresentation, 0);
     fprintf(stderr, "boot: writable app data %s\n", getenv("DM_ROOT"));
     front_hud_env();   // before the early loading below can make a device
     // Game language (nn::oe::GetDesiredLanguage, hle_oe.c): the one the IPA was packed with (the NSP script's LANGUAGE / --language → DMLanguage in Info.plist), unless an env file sets DM_LANG
@@ -80,16 +86,17 @@ static int boot_env(void) {
         if(![g_resources ready:nil]){fprintf(stderr,"resources: persistent setup required before guest preload\n");return 0;}
         fprintf(stderr,"resources: matching persistent set ready; bundle resources are not required\n");
     }
-    return boot_game_paths();
+    // The settings and remote companion must work without local game assets.
+    // Do not map guest modules or create graphics resources until Start now.
+    return romfs_locate()!=nil;
 }
 static int boot_game_paths(void){
+    if(g_paths_ready)return 1;
     NSFileManager *fm=NSFileManager.defaultManager;NSString *doc=NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES)[0],*res=NSBundle.mainBundle.resourcePath;
     NSString *romfs = romfs_locate();
     if (!romfs) { fprintf(stderr, "boot: game files not found (<App>/romfs or Documents/romfs)\n"); return 0; }
     fprintf(stderr, "boot: game files %s\n", romfs.fileSystemRepresentation);
     setenv("DM_ROMFS", romfs.fileSystemRepresentation, 0);
-    setenv("DM_SAVE", [doc stringByAppendingPathComponent:@"save"].fileSystemRepresentation, 0);
-    setenv("DM_TEMP", [doc stringByAppendingPathComponent:@"temp"].fileSystemRepresentation, 0);
     NSString *dm = [res stringByAppendingPathComponent:@"dm"];
     setenv("DM_NVN_SHMAP", [dm stringByAppendingPathComponent:@"shader_map.tsv"].fileSystemRepresentation, 0);
     setenv("DM_MSL_DIR", game_resource(@"msl").fileSystemRepresentation, 0);
@@ -98,12 +105,25 @@ static int boot_game_paths(void){
     if ([fm fileExistsAtPath:aoc]) setenv("DM_AOC_DIR", aoc.fileSystemRepresentation, 0);
     NSString *pso = game_resource(@"pso");   // offline pipeline bases persist with the resource set
     if ([fm fileExistsAtPath:pso]) setenv("DM_PSO_BUNDLE", pso.fileSystemRepresentation, 0);
-    chdir(doc.fileSystemRepresentation);
     g_argv[0] = strdup("dmhost"); g_argv[1] = strdup(dm.fileSystemRepresentation); g_argc = 2;
     dm_host_preload_start(g_argc, g_argv);   // Module tables / relocation / takeover run early in the background, in parallel with UIKit startup (and the launcher: the settings it sets are read when the game starts)
+    g_paths_ready=YES;
     return 1;
 }
 static int g_boot_ok;
+
+void front_ios_prepare_game(void *viewController,void (^completion)(BOOL)){
+    UIViewController *presenter=(__bridge UIViewController *)viewController;
+    if(g_resources && ![g_resources ready:nil]){
+        DMResourceInstallVC *installer=[DMResourceInstallVC new];installer.store=g_resources;installer.modalPresentationStyle=UIModalPresentationFullScreen;
+        installer.ready=^{g_boot_ok=boot_game_paths();[presenter dismissViewControllerAnimated:NO completion:^{completion(g_boot_ok!=0);}];};
+        installer.cancelAction=^{[presenter dismissViewControllerAnimated:NO completion:^{completion(NO);}];};
+        [presenter presentViewController:installer animated:NO completion:nil];return;
+    }
+    g_boot_ok=boot_game_paths();
+    if(!g_boot_ok){UIAlertController *alert=[UIAlertController alertControllerWithTitle:resourceText(@"Game resources are not installed") message:resourceText(@"Install and open the complete resource version once, then use the small update package. Keep the same app and its data.") preferredStyle:UIAlertControllerStyleAlert];[alert addAction:[UIAlertAction actionWithTitle:resourceText(@"Back") style:UIAlertActionStyleCancel handler:nil]];[presenter presentViewController:alert animated:YES completion:nil];}
+    completion(g_boot_ok!=0);
+}
 
 static void *boot_thread(void *p) {
     (void)p;
@@ -142,11 +162,7 @@ int front_ios_boot_ok(void) { return g_boot_ok; }
 }
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)o {
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    if(g_resources && ![g_resources ready:nil]){
-        DMResourceInstallVC *installer=[DMResourceInstallVC new];installer.store=g_resources;__weak SceneDelegate *weak=self;
-        installer.ready=^{SceneDelegate *owner=weak;if(!owner)return;g_boot_ok=boot_game_paths();owner.window.rootViewController=front_ios_root();};
-        self.window.rootViewController=installer;
-    }else self.window.rootViewController = front_ios_root();
+    self.window.rootViewController=front_ios_root();
     [self.window makeKeyAndVisible];
 }
 - (void)windowScene:(UIWindowScene *)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousEffectiveGeometry {

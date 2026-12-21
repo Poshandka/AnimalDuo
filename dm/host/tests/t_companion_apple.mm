@@ -118,5 +118,19 @@ int main(void) { @autoreleasepool {
         assert(!codecs.decode_astc(codecs.userdata,4,4,3,3,block,16,rgba,sizeof rgba));
         puts("companion Apple: known ASTC pixels passed");
     }else puts("companion Apple: ASTC pixels skipped (native Apple GPU required)");
+    [c action:@"ui_open" argument:4];until(^{return argument==4;});
+    [c setRemoteControlled:YES];assert(c.remoteControlled);
+    [c performAction:@"ui_open" argument:3 expected:@{} completion:^(BOOL accepted,NSDictionary *){assert(accepted);dispatch_semaphore_signal(done);}];
+    assert(!dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC)) && argument==3);
+    [c action:@"ui_open" argument:5];[c action:@"bag_cancel" argument:77];[c action:@"host.press.b" argument:500];
+    usleep(100000);assert(argument==3);
+    [c setVisible:NO];count=samples;until(^{return samples>count;}); // iPad rotation cannot hide the remote sampler.
+    pauseSample=1;assert(!dispatch_semaphore_wait(entered,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC)));
+    [c performAction:@"ui_open" argument:6 expected:@{} completion:^(BOOL accepted,NSDictionary *){assert(!accepted);dispatch_semaphore_signal(done);}];
+    [c setRemoteControlled:NO];dispatch_semaphore_signal(released);
+    assert(!dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC)));
+    until(^{return argument==4;});assert(!c.remoteControlled && ![[c valueForKey:@"visible"]boolValue]);
+    [c setVisible:YES];[c action:@"ui_open" argument:5];until(^{return argument==5;});
+    puts("companion Apple: remote lease blocks local actions, survives local hiding, rejects stale remote work and restores the local page");
     [c setVisible:NO];[NSFileManager.defaultManager removeItemAtPath:root error:nil];puts("companion Apple: build gate, bounded RomFS, actions, lifecycle race and image bounds passed");return 0;
 } }

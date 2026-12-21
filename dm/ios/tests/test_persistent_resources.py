@@ -63,7 +63,13 @@ class PersistentResourceTests(unittest.TestCase):
             sdk=subprocess.check_output(['xcrun','--sdk','macosx','--show-sdk-path'],text=True).strip();support=Path(sdk)/'System/iOSSupport';exe=p/'boot-check'
             cmd=['xcrun','clang','-target',platform.machine()+'-apple-ios26.0-macabi','-isysroot',sdk,'-F',str(support/'System/Library/Frameworks'),'-isystem',str(support/'usr/include'),'-I',str(p),'-I',str(REPO/'dm/host'),'-fobjc-arc','-Wno-deprecated-declarations',str(REPO/'dm/ios/tests/resource_boot_check.m'),'-o',str(exe),'-framework','UIKit','-framework','Foundation']
             v=subprocess.run(cmd,capture_output=True,text=True);self.assertEqual(v.returncode,0,v.stdout+v.stderr)
-            v=subprocess.run([str(exe),str(full),str(thin),str(p/'device')],capture_output=True,text=True)
-            log=p/'device/Documents/log.txt';self.assertEqual(v.returncode,0,v.stdout+v.stderr+(log.read_text()if log.exists()else''));self.assertIn('cold thin replacement',v.stdout)
+            for mode in ['default','absolute','relative']:
+                with self.subTest(save_path=mode):
+                    case=p/mode;case.mkdir();caseFull=case/'Full.app';caseThin=case/'Thin.app'
+                    shutil.copytree(full,caseFull);shutil.copytree(thin,caseThin)
+                    command=[str(exe),str(caseFull),str(caseThin),str(case/'device')]
+                    if mode!='default':command.append(mode)
+                    v=subprocess.run(command,capture_output=True,text=True)
+                    log=case/'device/Documents/log.txt';self.assertEqual(v.returncode,0,v.stdout+v.stderr+(log.read_text()if log.exists()else''));self.assertIn('cold thin replacement',v.stdout)
 
 if __name__=='__main__':unittest.main()

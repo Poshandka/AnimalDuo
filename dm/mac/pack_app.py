@@ -93,7 +93,7 @@ def info_plist(a, minos, icon):
          'CFBundleVersion': a.version or '1.0', 'CFBundleShortVersionString': a.version or '1.0', 'CFBundlePackageType': 'APPL', 'CFBundleExecutable': EXE,
          'CFBundleInfoDictionaryVersion': '6.0', 'LSMinimumSystemVersion': minos, 'LSArchitecturePriority': ['arm64'], 'NSHighResolutionCapable': True,
          'LSApplicationCategoryType': a.category or 'public.app-category.games', 'DMTitleID': a.title_id.upper(), 'DMRomfsMarker': a.marker or '', 'DMLanguage': a.lang or 'en-US',
-         'NSLocalNetworkUsageDescription': 'Find nearby players for local multiplayer.', 'NSBonjourServices': ['_nxnative-ldn._tcp']}
+         'NSLocalNetworkUsageDescription': 'Find nearby players and connect the phone companion on your local network.', 'NSBonjourServices': ['_nxnative-ldn._tcp', '_animalduo._tcp']}
     if icon: p['CFBundleIconFile'] = 'AppIcon'
     if getattr(a, 'cloud_save_setup', False): p['DMCloudSaveSetup'] = True
     return p
@@ -233,6 +233,10 @@ def pack(a):
     if sync_strings.is_file():
         (res / 'zh-Hans.lproj').mkdir(exist_ok=True)
         shutil.copyfile(sync_strings, res / 'zh-Hans.lproj/SaveSync.strings')
+    remote_strings = HERE.parent / 'ios/Sources/zh-Hans.lproj/RemoteCompanion.strings'
+    if remote_strings.is_file():
+        (res / 'zh-Hans.lproj').mkdir(exist_ok=True)
+        shutil.copyfile(remote_strings, res / 'zh-Hans.lproj/RemoteCompanion.strings')
     step('shader libraries'); msl_dst = res / 'msl' / (a.msl_name or msl.name); msl_dst.mkdir(parents=True); copy(msls, msl_dst, clone)
     if aoc: step('add-on content'); copy([aoc], res / 'aoc', clone)
     if pso: step('pipeline archive'); (res / 'pso').mkdir(); copy(pso, res / 'pso', pso_clone)

@@ -35,9 +35,10 @@ targets:
         UILaunchStoryboardName: ""
         UIFileSharingEnabled: true          # Documents (log.txt, saves) visible in the Files app
         LSSupportsOpeningDocumentsInPlace: true
-        NSLocalNetworkUsageDescription: Find nearby players for local multiplayer.
+        NSLocalNetworkUsageDescription: Find nearby players and connect companion screens to Mac or iPad on your local network.
         NSBonjourServices:
           - _nxnative-ldn._tcp
+          - _animalduo._tcp
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

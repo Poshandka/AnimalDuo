@@ -1,6 +1,6 @@
 import Foundation
 @main struct CompanionModelCheck {
-    @MainActor static func main() {
+    @MainActor static func main() async throws {
         var snapshot: [String: Any] = ["island.name": "Test island", "acnh.ready": 1, "kabu.now": 0, "kabu.0": 123,
             "map.ib.64.0.k0": "module:marker", "map.ib.64.0.x": 1000, "map.ib.64.0.y": 2000,
             "label": "\u{e20e}Rescue", "bag.slots": 100, "crit.n": -1]
@@ -186,6 +186,7 @@ import Foundation
         snapshot["unblocked"]=0;model.poll()
         let covered=EdenFrame(model:model,manifest:scrollManifest,local:[:])
         assert(covered.scrolls.isEmpty && covered.nodes.count==1 && covered.nodes[0].action=="overlay")
+        try checkControllerScroll(manifestURL: URL(fileURLWithPath: CommandLine.arguments[1]))
         var reads=0
         let idle=CompanionModel(reader:{reads+=1;return ["acnh.ready":1,"island.name":"Unchanged"]},sender:{_,_ in},images:{_,done in done(nil,0,0)})
         var redraws=0;let observation=idle.objectWillChange.sink{redraws+=1}
@@ -201,6 +202,81 @@ import Foundation
         assert(reads==stoppedReads+1) // Controller/artwork updates do not restart polling.
         print("Companion efficiency: unchanged data emits no redraw and hidden model performs no reads; covered DIY lists and scrollbar layering passed")
         print("Eden manifest: expression precedence, lazy derived values, visibility, repeats and hit testing passed")
-        print("companion model: live pages, map coordinates, price slots, rewards and native text passed")
+        var pushReads=0,remoteActions:[Int64]=[]
+        let remote=CompanionModel(reader:{pushReads+=1;return ["acnh.ready":1]},sender:{name,value in if name=="ui_open"{remoteActions.append(value)}},images:{_,done in done(nil,0,0)},polling:false)
+        remote.remoteMode=true
+        let initialReads=pushReads
+        try await Task.sleep(for:.milliseconds(450))
+        assert(pushReads==initialReads,"Remote snapshots are pushed; an idle companion must not poll again")
+        remote.poll();assert(pushReads==initialReads+1 && remote.ready)
+        remote.select(.critters);remote.select(.phone)
+        assert(remote.page == .critters && remoteActions==[3],"The remote dock exposes only supported pages")
+        remote.remotePages=[1,2,3,4];remote.select(.diy)
+        assert(remote.page == .diy && remoteActions==[3,4])
+        remote.select(.phone);assert(remote.page == .diy && remoteActions==[3,4])
+        remote.visible(false)
+        print("companion model: live pages, map coordinates, price slots, rewards, native text and pushed remote snapshots passed")
+    }
+
+    @MainActor static func checkControllerScroll(manifestURL: URL) throws {
+        let manifest = EdenManifest(data: try Data(contentsOf: manifestURL))
+        let pages: [(page: CompanionPage, list: String, action: String, count: Int)] = [
+            (.critters, "crit", "crit_sel", 80), (.diy, "diy", "diy_sel", 96)
+        ]
+        let sizes = [CGSize(width: 1024, height: 683), CGSize(width: 669, height: 475.5)]
+        for (page, list, action, count) in pages {
+            var snapshot: [String: Any] = ["acnh.ready": 1, "\(list).n": count]
+            if page == .critters {
+                for slot in 0..<count { snapshot["crit.\(slot).state"] = 2 }
+            }
+            let model = CompanionModel(reader: { snapshot }, sender: { _, _ in })
+            model.select(page)
+            model.setPresentation(controlsHidden: true, physicalController: true, presented: true)
+            for size in sizes {
+                let layout = EdenSurfaceLayout(size, expand: model.externalController)
+                assert(layout.extraWidth > 0)
+                snapshot["\(list).sel"] = 0
+                model.poll()
+                let initial = EdenFrame(model: model, manifest: manifest, local: [:], extraWidth: layout.extraWidth)
+                let spec = initial.scrolls.first!
+                let viewport = initial.scrollRect(spec)
+                let columns = Int(initial.bindings.value(spec["cols"]))
+                let rowHeight = initial.bindings.value(spec["row_h"])
+                let limit = EdenFrame.scrollLimit(spec, initial.bindings)
+                let firstRow = initial.nodes.filter { $0.data["scroll"] as? String == list && $0.id % 256 < columns }
+                let columnX = Dictionary(uniqueKeysWithValues: firstRow.map { ($0.id, $0.rect.minX) })
+                assert(firstRow.filter { $0.action == action }.count == columns && limit > rowHeight)
+
+                let scrollOffsets = Array(stride(from: 0.0, to: limit, by: rowHeight / 2)) + [limit, limit / 4, 0]
+                for offset in scrollOffsets {
+                    let lastFullRow = min((count - 1) / columns, Int((offset + viewport.height) / rowHeight) - 1)
+                    snapshot["\(list).sel"] = lastFullRow * columns
+                    model.poll()
+                    let local = ["@scroll:" + list: offset / initial.scrollScale(list)]
+                    let frame = EdenFrame(model: model, manifest: manifest, local: local, extraWidth: layout.extraWidth)
+                    let rows = frame.nodes.filter { $0.data["scroll"] as? String == list }
+                    for node in rows {
+                        let column = (node.id % 256) % columns
+                        let firstRowID = (node.id / 256) * 256 + column
+                        assert(node.clip == viewport)
+                        assert(abs(node.rect.minX - columnX[firstRowID]!) < 0.001,
+                               "\(page) item \(node.id % 256) shifted sideways at scroll offset \(offset)")
+                    }
+                    let cells = rows.filter { $0.action == action }
+                    assert(!cells.isEmpty)
+                    if offset == limit { assert(cells.last?.payload == count - 1) }
+                    let bars = frame.nodes.filter { $0.data["apple_scrollbar"] as? String == list }
+                    assert(bars.count == 2 && bars.allSatisfy { $0.clip == viewport && $0.rect.maxX == viewport.maxX })
+                    if offset == limit { assert(abs(bars[1].rect.maxY - viewport.maxY) < 0.001) }
+                    for cell in cells {
+                        let visible = cell.rect.intersection(viewport)
+                        let point = CGPoint(x: layout.bodyOffset.x + visible.midX * layout.bodyScale,
+                                            y: layout.bodyOffset.y + visible.midY * layout.bodyScale)
+                        assert(frame.hit(layout.tapPoint(point))?.id == cell.id)
+                    }
+                }
+            }
+        }
+        print("Controller scroll: Critterpedia and DIY keep artwork and touch targets aligned through every row")
     }
 }

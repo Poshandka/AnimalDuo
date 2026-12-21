@@ -4,11 +4,14 @@
 
 ## Scope
 
-This is the AnimalDuo 1.3 source snapshot for application build 3.0.76 and Animal Crossing 3.0.3. It is based on nxnative revision b7a5cd43453722d448e07407d88a9c05ed294492 and preserves the original source and copyright notices. The tree contains the Animal Crossing profile and small tool-test fixtures. [Release notes](RELEASES/1.3.md)
+[Desktop Builder 1.4](desktop/README.md) ships with the application source in this release. The downloadable Mac and Windows clients package local user inputs into a private, unsigned IPA for build 3.0.85. They include the matching open-source engine and a blank host. Game files and signing materials stay with the user.
+
+This is the AnimalDuo 1.4 source snapshot for application build 3.0.85 and game 3.0.3. It combines the complete local mobile source with the native Mac/iPad remote companion host. The base is nxnative revision b7a5cd43453722d448e07407d88a9c05ed294492; original copyright, source and component licenses are retained. The tree contains the Animal Crossing profile and owned tool-test fixtures. [Release notes](RELEASES/1.4.md)
 
 Included extensions:
 
 - Shared iPad/iPhone build support and a native Apple Silicon Mac package.
+- Code-paired remote phone companion for a running Mac or iPad game: Map, Pockets, Critterpedia and DIY, with host-acknowledged inventory moves, swaps and sorting. The phone needs no local game resources or save.
 - Opt-in LAN play between matching native ports. Official Nintendo online services and physical Switch interoperability are not implemented.
 - Resident replacement, vacant-plot addition and deletion, a generated searchable catalog, whole-save guards and backups, with a ten-animal limit.
 - Full-island checkpoints through a user-selected cloud folder, conflict selection, local fallback, named local backups and restore.
@@ -19,6 +22,18 @@ Included extensions:
 - A build-time starter-dialogue overlay generated from the builder's own game resources. It retains resident origin/housing state and preserves nonempty original dialogue.
 
 The Mac native launcher does not provide the Swift resident-management UI; it can load the same edited island and generated dialogue overlay. This list does not promise feature parity across every Apple device.
+
+## AnimalDuo 1.4 / application build 3.0.85
+
+Phone companion mode uses local discovery, a short-lived pairing code and a pinned TLS identity. One authenticated phone owns the host companion page. Reconnection retires old work and verifies fresh host state before inventory writes resume. The host remains responsible for game execution and saves. Remote recipes are read-only information; the player crafts inside the host game.
+
+The phone workspace retains original companion artwork and proportional content, supports search/filter/detail views, and bounds image work and retained state during repeated page changes. The Mac native launcher still does not provide the Swift resident editor; it hosts the remote companion. iPad hosting pauses in background and restores its local page when the remote phone disconnects.
+
+Mobile startup retains the actual native root beneath settings. Native settings/remote orientation ownership, save-root preparation before resource installation and separate outer-display shoulder placement are included. These changes retain the existing resource descriptor and normal save format. The [game note](dm/games/01006F8002326000/README.md#regular-phone-shoulder-backport-2026-11-14) records current build checks and limits.
+
+VERSION names project release 1.4; APP_BUILD names application build 3.0.85. Existing local Mac 3.0.81 hosts are compatible. Full game resources and generated update payloads are external inputs. Public releases contain source and checksums only.
+
+Controlled native UI, protocol and finite scene/page routes are distinct from physical Wi-Fi, multi-hour gameplay, cloud-provider upload and full Duo fold acceptance. Local verification is recorded in SOURCE-REVIEW.json; hosted checks must be evaluated on their exact release commit. Historical green runs apply to the commit they name.
 
 ## AnimalDuo 1.2 / application build 3.0.68
 
@@ -123,7 +138,7 @@ The 3.0.69 portrait checks exercised the UIKit and SwiftUI views on a Mac Cataly
 
 The published 1.2 release uses the 3.0.68 runtime and build inputs. Local validation includes the unsigned iOS build, startup regression, a test-island slow-walk comparison and the earlier short-return LAN tests. Physical-device LAN recovery, cross-device iCloud transfer and a repeated-room loading incident remain open. [Source review](SOURCE-REVIEW.json) · [Game and validation notes](dm/games/01006F8002326000/README.md)
 
-Hosted checks are reported per commit. [GitHub Actions](https://github.com/ShawndYang/AnimalDuo/actions)
+Hosted checks are reported per commit. [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions)
 
 ## Dependencies and licenses
 

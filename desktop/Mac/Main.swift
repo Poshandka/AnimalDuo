@@ -208,12 +208,12 @@ private struct Panel:View {
         HStack(spacing:0){
             Text("转译助手").frame(width:98)
             Text("iPhone / iPad").frame(width:118)
-            Text("3.0.85").frame(width:69)
+            Text("v1.4").frame(width:69)
         }
         .font(.system(size:14,weight:.bold,design:.rounded))
         .foregroundStyle(cocoa)
         .accessibilityElement(children:.ignore)
-        .accessibilityLabel("AnimalDuo 转译助手，iPhone 和 iPad 版，应用版本 3.0.85")
+        .accessibilityLabel("AnimalDuo 转译助手 1.4，iPhone 和 iPad 版，应用构建 3.0.85")
     }
     private func row(_ idx:Int,_ icon:String,_ name:String,_ url:URL?,_ prompt:String)->some View {
         let restore=idx>0 && url != nil
@@ -337,7 +337,7 @@ private struct Panel:View {
     view.sizingOptions=[]
     view.frame=box
     let win=NSWindow(contentRect:box,styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
-    win.title="AnimalDuo 转译助手"
+    win.title="AnimalDuo 转译助手 1.4"
     win.titlebarAppearsTransparent=true
     win.titleVisibility = .hidden
     win.isMovableByWindowBackground=true

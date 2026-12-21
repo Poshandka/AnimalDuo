@@ -8,9 +8,14 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)shared;
 @property(readonly) BOOL supported;
 @property(readonly) NSDictionary *snapshot;
+@property(readonly) BOOL remoteControlled;
+- (void)setRemoteControlled:(BOOL)controlled;
 - (void)start;
 - (void)setVisible:(BOOL)visible;
 - (void)action:(NSString *)name argument:(int64_t)argument;
+// Used by the LAN companion; completion follows a fresh worker sample. Accepted
+// transactions may still be running; bag.busy/result carry their final state.
+- (void)performAction:(NSString *)name argument:(int64_t)argument expected:(NSDictionary *)expected completion:(void (^)(BOOL accepted,NSDictionary *snapshot))completion;
 - (void)image:(NSString *)key completion:(void (^)(NSData * _Nullable pixels,NSUInteger width,NSUInteger height))completion;
 @end
 NS_ASSUME_NONNULL_END
