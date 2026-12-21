@@ -10,7 +10,17 @@ Its signature feature is an **iPad portrait companion display**, with live map, 
 
 The project builds on **nxnative**, using the native-execution approach originating in **d2r-mobile**, and integrates the **Eden Duo** Animal Crossing companion module. Adapted game code runs natively on Apple silicon, with graphics calls translated to Metal.
 
-**This project provides source code only. You must supply game content that you have lawfully obtained and are authorized to use, and build the project yourself. Current validation is primarily on an M4 Mac; platform-specific limits are listed below.**
+## Desktop Builder 1.2.1
+
+[Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-Windows-x64-Preview.zip) · [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-macOS-arm64.zip) · [Setup and checksums](desktop/README.md) · [Release notes](RELEASES/builder-1.2.1.md)
+
+Use your own authorized game files, the 3.0.3 update and local keys to build a standalone, unsigned **AnimalDuo 3.0.85** IPA for iOS 26 or iPadOS 26 and later. Allow at least 32 GiB of free space. Back up saves before signing and installing. The downloads exclude game content, keys and saves. Keep the resulting IPA private.
+
+The Windows preview runs without a Mac and requires [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). The Windows main window and bundled components passed native startup tests. End-to-end packaging has been validated on Mac. Builder versions are separate from the v1.3 application source release.
+
+| Select local files | Example progress |
+| --- | --- |
+| ![Mac builder start screen](desktop/images/builder.png) | ![Mac builder progress with sample values](desktop/images/progress.png) |
 
 ---
 
@@ -21,7 +31,7 @@ The project builds on **nxnative**, using the native-execution approach originat
 - Portrait sticks and buttons follow the size controls. The main controls are spaced more evenly down the sides, with more room between Y and A.
 - Dock colors are calibrated, and the Today page shows the game's forecast art in one circular badge.
 
-Local checks cover companion interactions, portrait controls, an unsigned iOS build and Mac startup. Physical-device switching latency has yet to be measured. [1.2 release notes](RELEASES/1.2.md)
+Local checks cover companion interactions, portrait controls, an unsigned iOS build and Mac startup. Physical-device switching latency has yet to be measured. [1.3 release notes](RELEASES/1.3.md)
 
 ---
 
@@ -82,15 +92,15 @@ See the [Animal Crossing profile note](dm/games/01006F8002326000/README.md) for 
 
 **Get the source and build**
 
-[Download 1.3 source](https://github.com/ShawndYang/AnimalDuo/releases/tag/v1.3) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/ShawndYang/AnimalDuo)
+[Download 1.3 source](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.3) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/Poshandka/AnimalDuo)
 
-Use the `v1.3` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/ShawndYang/AnimalDuo/actions).
+Use the `v1.3` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
 
-**The download contains source code, not an installable game.**
+**The v1.3 download contains application source code.**
 
 Both 1.2 (build 3.0.68) and 1.3 (build 3.0.76) use game 3.0.3. Back up the complete save first. Use the same installation identity and application container to reuse compatible resources. A first installation needs matching game resources.
 
-Report problems with the [issue form](https://github.com/ShawndYang/AnimalDuo/issues/new?template=bug_report.yml), including build, device/system and reproduction steps. Redact personal paths and device identifiers; do not attach saves, keys or signing material.
+Report problems with the [issue form](https://github.com/Poshandka/AnimalDuo/issues/new?template=bug_report.yml), including build, device/system and reproduction steps. Redact personal paths and device identifiers; do not attach saves, keys or signing material.
 
 Supply the base game, 3.0.3 update, any required DLC and console keys separately, and keep them outside the source directory. The public source archive does not include these inputs, player saves or private signing material.
 

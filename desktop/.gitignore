@@ -1,0 +1,12 @@
+/AnimalDuo/
+/build/
+/temp/
+/dist/
+/tools/
+/Windows/bin/
+/Windows/obj/
+*.zip
+*.ipa
+*.keys
+__pycache__/
+*.pyc

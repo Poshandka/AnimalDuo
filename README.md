@@ -8,9 +8,19 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 
 项目基于 [nxnative](https://github.com/seedds/nxnative)，沿用源自 [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) 的原生执行方案，并集成 [Eden Duo Companions](https://github.com/igawa6/eden-duo-companions)。游戏代码经适配后在 Apple 芯片上执行，图形接口转换为 Metal。
 
-[下载 1.3 源码](https://github.com/ShawndYang/AnimalDuo/releases/tag/v1.3) · [本版更新说明](RELEASES/1.3.md) · [中文构建说明](docs/BUILD.zh-CN.md)
+[下载 1.3 源码](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.3) · [本版更新说明](RELEASES/1.3.md) · [中文构建说明](docs/BUILD.zh-CN.md)
 
-> **这里下载的是源码，不能直接安装。** 请自行准备匹配的游戏资源并构建；首次安装与已有安装升级的步骤见[构建说明](docs/BUILD.zh-CN.md)。
+## 电脑转译助手 1.2.1
+
+[下载 Windows x64 预览版](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-Windows-x64-Preview.zip) · [下载 Apple Silicon Mac 版](https://github.com/Poshandka/AnimalDuo/releases/download/builder-v1.2.1/AnimalDuo-Builder-1.2.1-macOS-arm64.zip) · [使用说明与校验值](desktop/README.md) · [更新说明](RELEASES/builder-1.2.1.md)
+
+导入自己的游戏本体、3.0.3 更新和本机密钥，在电脑上生成 **AnimalDuo 3.0.85** 的完整未签名 IPA，适用于 iOS 26 或 iPadOS 26 及以上。请预留至少 32 GiB 空间，签名安装前先备份存档。工具不含游戏资源、存档和密钥，生成的个人 IPA 请勿分发。
+
+Windows 版无需 Mac，需单独安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。Windows 已验证启动和组件加载，完整转译目前仅在 Mac 上验证。转译助手独立编号，主程序 1.3 源码和构建说明仍可从上方链接获取。
+
+| 选择本机文件 | 生成进度示例 |
+| --- | --- |
+| ![Mac 转译助手的文件选择界面](desktop/images/builder.png) | ![Mac 转译助手使用示例数据演示打包进度](desktop/images/progress.png) |
 
 ## 主要功能
 
@@ -25,7 +35,7 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 | 备份与云存档 | 命名备份、完整恢复，用户选择共同的 iCloud 文件夹，保存后发布完整快照，支持冲突选择、重试和本机继续。 |
 | 实验性局域网 | 兼容原生移植端之间搜索、开岛、访问和返程；全员支持时可暂离等待 30／60 秒。 |
 | 画面适配 | 普通 iPhone 全屏横屏、Duo 内外屏切换、按实际比例扩展渲染；保留完整画面模式。 |
-| 小包更新 | 大资源首次安装后保留，兼容的后续更新可复用资源。3.0.76 本地薄更新包约 45.8 MB，公开下载为源码。 |
+| 小包更新 | 大资源首次安装后保留，兼容的后续更新可复用资源。3.0.76 本地薄更新包约 45.8 MB，1.3 版本提供源码。 |
 | 性能优化 | 扩大已记录场景的着色器预热，合并重复加载，修复退休线程栈及纹理视图回收，限制副屏缓存并减少隐藏页面刷新。 |
 | 平滑与诊断 | 可选平滑显示，移动端默认关闭、过热自动停用；提供帧时间、内存、温控和手柄震动诊断。 |
 
@@ -71,18 +81,18 @@ iPad 与 Duo 展开竖屏提供六页副屏。iPad 和 iPhone 可在启动页管
 
 ## 问题反馈
 
-请使用[问题反馈模板](https://github.com/ShawndYang/AnimalDuo/issues/new?template=bug_report.yml)，填写应用构建、设备／系统、复现步骤、预期与实际结果。公开日志前去除个人路径和设备标识；不要提交密钥、签名资料、完整存档或云快照。
+请使用[问题反馈模板](https://github.com/Poshandka/AnimalDuo/issues/new?template=bug_report.yml)，填写应用构建、设备／系统、复现步骤、预期与实际结果。公开日志前去除个人路径和设备标识；不要提交密钥、签名资料、完整存档或云快照。
 
 ## 获取源码与构建
 
 ```sh
-git clone --depth 1 https://github.com/ShawndYang/AnimalDuo.git
+git clone --depth 1 https://github.com/Poshandka/AnimalDuo.git
 cd AnimalDuo
 ```
 
-使用 `v1.3` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/ShawndYang/AnimalDuo/actions) 为准。
+使用 `v1.3` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
 
-公开内容为源码，不是可直接游玩的安装包。自行准备匹配的游戏本体、3.0.3 更新、所需 DLC、字体和主机密钥，并放在源码目录之外。
+主程序 1.3 提供源码。自行准备匹配的游戏本体、3.0.3 更新、所需 DLC、字体和主机密钥，并放在源码目录之外。
 
 ## 隐私与公开内容
 
@@ -102,7 +112,7 @@ cd AnimalDuo
 
 各组件分别适用其许可证。d2r-mobile 与 nxnative 的相关代码采用 MIT 许可，副屏相关模块采用 GPL-3.0-or-later，其他组件依各自许可提供。包含副屏的组合程序按 GPL-3.0-or-later 的要求分发。
 
-使用或再分发时须遵守对应许可，保留所需的版权、署名与修改声明。详见[许可证与组件声明](https://github.com/ShawndYang/AnimalDuo/blob/main/LICENSES.txt)。
+使用或再分发时须遵守对应许可，保留所需的版权、署名与修改声明。详见[许可证与组件声明](https://github.com/Poshandka/AnimalDuo/blob/main/LICENSES.txt)。
 
 ---
 
