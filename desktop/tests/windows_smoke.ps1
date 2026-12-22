@@ -52,18 +52,21 @@ print('Verified empty host, .NET Desktop, reader, SPIRV-Cross and translator.')
     if ($LASTEXITCODE -ne 0) { throw 'Runtime or package check failed.' }
 
     $meta = (Get-Item -LiteralPath (Join-Path $app 'AnimalDuo.exe')).VersionInfo
-    if ($meta.FileMajorPart -ne 1 -or $meta.FileMinorPart -ne 4 -or $meta.FileBuildPart -ne 1) {
-        throw 'Unexpected executable version.'
+    $expectedVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../VERSION') -Raw).Trim()
+    $actualVersion = "$($meta.FileMajorPart).$($meta.FileMinorPart).$($meta.FileBuildPart)"
+    if ($actualVersion -ne $expectedVersion) {
+        throw "Unexpected executable version $actualVersion (expected $expectedVersion)."
     }
+    $titlePattern = "AnimalDuo *$expectedVersion*Windows*"
     $ui = Start-Process -FilePath (Join-Path $app 'AnimalDuo.exe') -WorkingDirectory $app -PassThru
     try {
         for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500
             $ui.Refresh()
             if ($ui.HasExited) { throw 'Desktop builder exited before displaying a window.' }
-            if ($ui.MainWindowTitle -like 'AnimalDuo *1.4.2*Windows*' -and $ui.Responding) { break }
+            if ($ui.MainWindowTitle -like $titlePattern -and $ui.Responding) { break }
         }
-        if ($ui.MainWindowTitle -notlike 'AnimalDuo *1.4.2*Windows*' -or !$ui.Responding) {
+        if ($ui.MainWindowTitle -notlike $titlePattern -or !$ui.Responding) {
             throw 'No responsive AnimalDuo main window.'
         }
         Write-Host 'Windows desktop builder opened its main window.'
