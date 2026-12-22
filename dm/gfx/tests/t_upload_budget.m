@@ -49,8 +49,20 @@ int main(void) { @autoreleasepool {
     }
     up_flush(); rec_publish(); up_wait_zero(&g_up_pending, WS_DIAG);
     size_t idle = live_bytes(buffers);
-    CHECK(peak <= (512u << 20), "streaming burst staging stays within 512 MiB");
+    CHECK(peak <= (192u << 20), "three normal staging batches stay within 192 MiB");
     CHECK(idle <= (96u << 20), "only three reusable staging blocks survive upload completion before the rendering fence");
+    // Reuse every slot first in a small workload, then at the normal size.
+    // Force actual GPU work to catch premature retirement with validation on.
+    for (unsigned i = 0; i < 3 * (UP_SMALL_BATCHES + 1); i++) { @autoreleasepool {
+        up_begin(); size_t off = 0;
+        id<MTLBuffer> b = up_alloc(256, &off);
+        [buffers addObject:b];
+        [g_up_ce fillBuffer:b range:NSMakeRange(off, 256) value:0x5a];
+        up_flush();
+    } }
+    rec_publish(); up_wait_zero(&g_up_pending, WS_DIAG);
+    size_t cooled = live_bytes(buffers);
+    CHECK(cooled <= 3 * UP_SLOT_BLOCK, "small uploads release oversized staging after a burst");
     m4_end(encoder);
     uint64_t fence = mtl_sub_commit();
     CHECK(mtl_wait(fence, 5000000000ull), "rendering submission completes");
@@ -64,6 +76,6 @@ int main(void) { @autoreleasepool {
         [textures[i] getBytes:pixel bytesPerRow:4 fromRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0];
         for (int c = 0; c < 4; c++) CHECK(pixel[c] == i + 1, "upload pixels survive batch splitting and staging retirement");
     }
-    printf("upload budget: peak %zu MiB, completed %zu MiB, %d checks, %d failed\n", peak >> 20, idle >> 20, checks, fails);
+    printf("upload budget: peak %zu MiB, completed %zu MiB, cooled %zu MiB, %d checks, %d failed\n", peak >> 20, idle >> 20, cooled >> 20, checks, fails);
     return fails != 0;
 } }

@@ -61,9 +61,9 @@ print('Verified empty host, .NET Desktop, reader, SPIRV-Cross and translator.')
             Start-Sleep -Milliseconds 500
             $ui.Refresh()
             if ($ui.HasExited) { throw 'Desktop builder exited before displaying a window.' }
-            if ($ui.MainWindowTitle -like 'AnimalDuo *1.4.1*Windows*' -and $ui.Responding) { break }
+            if ($ui.MainWindowTitle -like 'AnimalDuo *1.4.2*Windows*' -and $ui.Responding) { break }
         }
-        if ($ui.MainWindowTitle -notlike 'AnimalDuo *1.4.1*Windows*' -or !$ui.Responding) {
+        if ($ui.MainWindowTitle -notlike 'AnimalDuo *1.4.2*Windows*' -or !$ui.Responding) {
             throw 'No responsive AnimalDuo main window.'
         }
         Write-Host 'Windows desktop builder opened its main window.'

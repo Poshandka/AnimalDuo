@@ -15,6 +15,9 @@ static os_unfair_lock perfLock=OS_UNFAIR_LOCK_INIT;
 static _Atomic int perfEnabled;
 static _Atomic int perfFramePresented;
 int dm_performance_has_presented(void) { return atomic_load_explicit(&perfFramePresented,memory_order_acquire); }
+// A local soak can opt into longer capture without changing the user default.
+// Keep the report bounded and reject accidental or invalid settings.
+static NSInteger perfLimitSeconds;
 static double perfStart,perfWindow,perfPrevious,perfSum,perfMaximum,perfMaximumGap;
 static uint64_t perfCount,perfGaps,perfOver50,perfOver100,perfHistogram[2001];
 
@@ -47,18 +50,22 @@ void dm_performance_presented(double timestamp) {
         if(![NSData.data writeToURL:url options:NSDataWritingWithoutOverwriting error:&error]){fprintf(stderr,"[RED] performance: cannot create report file: %s\n",error.localizedDescription.UTF8String);return;}
         perfFile=[NSFileHandle fileHandleForWritingToURL:url error:&error];if(!perfFile){fprintf(stderr,"[RED] performance: cannot open report file: %s\n",error.localizedDescription.UTF8String);return;}
         perfQueue=dispatch_queue_create("dm.performance.report",DISPATCH_QUEUE_SERIAL);
-        perfWrite(@{@"schema":@"nxnative-performance/1",@"event":@"start",@"os":NSProcessInfo.processInfo.operatingSystemVersionString,@"source":@"actual drawable presentedTime",@"limit_seconds":@1800,@"interval_resolution_ms":@1,@"gaps_over_2_seconds":@"reported separately; excluded from interval FPS"});
-        atomic_store(&perfEnabled,1);fprintf(stderr,"performance: recording actual displayed frames for up to 30 minutes (%s)\n",url.lastPathComponent.UTF8String);
+        NSInteger minutes=[NSUserDefaults.standardUserDefaults integerForKey:@"DmPerformanceRecordMinutes"];
+        perfLimitSeconds=(minutes>=30 && minutes<=240 ? minutes : 30)*60;
+        perfWrite(@{@"schema":@"nxnative-performance/1",@"event":@"start",@"os":NSProcessInfo.processInfo.operatingSystemVersionString,@"source":@"actual drawable presentedTime",@"limit_seconds":@(perfLimitSeconds),@"interval_resolution_ms":@1,@"gaps_over_2_seconds":@"reported separately; excluded from interval FPS"});
+        atomic_store(&perfEnabled,1);fprintf(stderr,"performance: recording actual displayed frames for up to %ld minutes (%s)\n",(long)(perfLimitSeconds/60),url.lastPathComponent.UTF8String);
     });
     if(!atomic_load(&perfEnabled) || !isfinite(timestamp) || timestamp<=0)return;
     os_unfair_lock_lock(&perfLock);
+    // Another presenter can finish the last window while we wait for the lock.
+    if(!atomic_load(&perfEnabled)){os_unfair_lock_unlock(&perfLock);return;}
     if(!perfStart){perfStart=perfWindow=perfPrevious=timestamp;os_unfair_lock_unlock(&perfLock);return;}
     // Presentation callbacks may arrive out of order; retain the last timestamp.
     if(timestamp<=perfPrevious){os_unfair_lock_unlock(&perfLock);return;}
     double interval=(timestamp-perfPrevious)*1000;perfPrevious=timestamp;
     if(interval>2000){perfGaps++;perfMaximumGap=fmax(perfMaximumGap,interval);}
     else {perfSum+=interval;perfCount++;perfMaximum=fmax(perfMaximum,interval);if(interval>50)perfOver50++;if(interval>100)perfOver100++;perfHistogram[(unsigned)fmin(2000,round(interval))]++;}
-    BOOL finished=timestamp-perfStart>=1800;
+    BOOL finished=timestamp-perfStart>=perfLimitSeconds;
     if(timestamp-perfWindow>=10 || finished) {
         NSDictionary *row=@{@"event":finished ? @"complete":@"window",@"elapsed_s":@(timestamp-perfStart),@"window_s":@(timestamp-perfWindow),@"displayed_intervals":@(perfCount),@"fps":@(perfSum>0 ? perfCount*1000.0/perfSum:0),@"p50_ms":@(perfPercentile(.5)),@"p95_ms":@(perfPercentile(.95)),@"p99_ms":@(perfPercentile(.99)),@"frame_max_ms":@(perfMaximum),@"intervals_over_50_ms":@(perfOver50),@"intervals_over_100_ms":@(perfOver100),@"gaps_over_2_s":@(perfGaps),@"gap_max_ms":@(perfMaximumGap)};
         dispatch_async(perfQueue,^{@autoreleasepool{

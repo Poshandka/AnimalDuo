@@ -13,10 +13,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <ApplicationIcon>../Island/Helper.ico</ApplicationIcon>
     <Product>AnimalDuo IPA Builder</Product>
-    <Description>Local import tool for AnimalDuo 3.0.85</Description>
+    <Description>Local import tool for AnimalDuo 3.0.86</Description>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <Deterministic>true</Deterministic>

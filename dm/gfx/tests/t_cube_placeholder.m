@@ -21,9 +21,9 @@ static id<MTLTexture> texture(MTLTextureType type, NSUInteger layers) {
 static void run_case(id<MTLTexture> descriptor, MTLTextureType want, id<MTLTexture> primary, id<MTLComputePipelineState> pipeline) {
     unsigned before = errors(); uint64_t rid = 0;
     os_unfair_lock_lock(&g_rmu);
-    id<MTLTexture> fitted = tex_fit(272, descriptor, want, &rid);
+    id<MTLTexture> fitted = tex_fit_sampled(272, descriptor, want, NVN_DPF_FLOAT, &rid);
     os_unfair_lock_unlock(&g_rmu);
-    CHECK(fitted && fitted.textureType == want, "fallback matches the shader's declared cube type");
+    CHECK(fitted && fitted.textureType == want, "fallback matches the shader's declared type");
     CHECK(rid == fitted.gpuResourceID._impl && rid != 0, "binding uses the fallback's actual resource ID");
     CHECK(errors() == before, "conditional descriptor binding does not report a rendering error");
     if (!fitted) return;
@@ -45,6 +45,7 @@ static void run_case(id<MTLTexture> descriptor, MTLTextureType want, id<MTLTextu
 int main(void) { @autoreleasepool {
     mtl_init(); NSError *error = nil;
     NSString *source = @"#include <metal_stdlib>\nusing namespace metal;\n"
+        "kernel void mask2d(texturecube<float> a [[texture(0)]], texture2d<float> b [[texture(1)]], constant uint& select [[buffer(0)]], device float4* out [[buffer(1)]]) { constexpr sampler s(coord::normalized, filter::nearest); if (select) out[0] = b.sample(s,float2(.5),level(0)); else out[0] = a.sample(s,float3(0,0,1),level(0)); }\n"
         "kernel void cube(texturecube<float> a [[texture(0)]], texturecube<float> b [[texture(1)]], constant uint& select [[buffer(0)]], device float4* out [[buffer(1)]]) { constexpr sampler s(coord::normalized, filter::nearest); if (select) out[0] = b.sample(s,float3(0,0,1),level(0)); else out[0] = a.sample(s,float3(0,0,1),level(0)); }\n"
         "kernel void cubes(texturecube<float> a [[texture(0)]], texturecube_array<float> b [[texture(1)]], constant uint& select [[buffer(0)]], device float4* out [[buffer(1)]]) { constexpr sampler s(coord::normalized, filter::nearest); if (select) out[0] = b.sample(s,float3(0,0,1),0,level(0)); else out[0] = a.sample(s,float3(0,0,1),level(0)); }\n";
     id<MTLLibrary> library = [g_dev newLibraryWithSource:source options:nil error:&error];
@@ -61,5 +62,15 @@ int main(void) { @autoreleasepool {
             run_case(texture(layers ? MTLTextureType2DArray : MTLTextureType2D, layers ?: 1), array ? MTLTextureTypeCubeArray : MTLTextureTypeCube, primary, pipeline);
         }
     }
-    printf("cube placeholders: %d checks, %d failed\n", checks, failed); return failed != 0;
+    id<MTLTexture> volume = texture(MTLTextureType3D, 1);
+    id<MTLComputePipelineState> mask = [g_dev newComputePipelineStateWithFunction:[library newFunctionWithName:@"mask2d"] error:&error];
+    if (!mask || !volume) { fprintf(stderr, "2D mask setup failed: %s\n", error.localizedDescription.UTF8String); return 2; }
+    run_case(volume, MTLTextureType2D, primary, mask);
+    uint64_t rid = 0;
+    os_unfair_lock_lock(&g_rmu);
+    id<MTLTexture> integers = tex_fit_sampled(272, volume, MTLTextureType2D, NVN_DPF_UINT, &rid);
+    CHECK(integers.pixelFormat == MTLPixelFormatRGBA32Uint && rid == integers.gpuResourceID._impl, "fallback respects integer pixel class");
+    CHECK(!tex_fit(272, volume, MTLTextureType2D, &rid), "general view creation still rejects incompatible volumes");
+    os_unfair_lock_unlock(&g_rmu);
+    printf("conditional texture placeholders: %d checks, %d failed\n", checks, failed); return failed != 0;
 } }

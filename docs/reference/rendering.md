@@ -57,6 +57,13 @@ The replay on Metal (`dm/gfx/nvn/nvn_mtl.m`) and the Vulkan and OpenGL layers. E
 - **Fix:** NVN 1D and 1D-array textures are created as one-row 2D / 2D-array Metal textures.
 - **Found on:** [Super Mario 3D World + Bowser's Fury](https://github.com/seedds/nxnative/blob/b7a5cd43453722d448e07407d88a9c05ed294492/dm/games/010028600EBDA000/README.md): the material shaders sample 64×1 R32F lookup tables created as NVN 1D textures (and filled with `WriteTexels`).
 
+### Inactive 2D sampler retains a volume descriptor
+
+- **Symptom:** The host reports that Metal texture type 7 is bound to a type 2 sampler. It can occur even when a conditional mask is off.
+- **Cause:** The previous pass left a 3D volume in a slot that the next shader declares as a 2D texture. The condition only affects the sample. The argument type must still be valid, and no 2D view bridges the two.
+- **Fix:** For a scalar sampled binding, supply the typed zero texture and its GPU resource ID. Keep the physical volume and writable images intact. The fallback is logged and reads zero if selected. The Metal placeholder test exercises both outcomes.
+- **Found on:** [Animal Crossing: New Horizons](../../dm/games/01006F8002326000/README.md#local-142-rendering-and-memory-checks).
+
 ### Cube textures held as 6-layer 2D arrays
 
 - **Symptom:** shaders that sample a cube texture as `texturecube_array` get a type mismatch.

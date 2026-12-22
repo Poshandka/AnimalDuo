@@ -28,6 +28,13 @@ class TargetTests(unittest.TestCase):
         self.addCleanup(self.files.cleanup)
         self.root = Path(self.files.name)
 
+    def test_matching_runtime_versions(self):
+        header = (ROOT / "dm/gfx/nvn/dmsh_chain.h").read_text()
+        self.assertIn(f'#define DMSH_CHAIN "{stages.CHAIN}"', header)
+        self.assertEqual(pack.host.VERSION, (ROOT / "APP_BUILD").read_text().strip())
+        self.assertIn(pack.host.VERSION, pack.NAME)
+        self.assertIn(pack.host.VERSION, mac_app.NAME)
+
     def test_monotone_shader_passes(self):
         for target in ("Mac shaders", "iOS shaders"):
             with mock.patch.object(stages, "emit") as emitted:

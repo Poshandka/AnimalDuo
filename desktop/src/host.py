@@ -9,7 +9,7 @@ from stages import ensure,MODULES,TITLE
 PAGES={'main':(66093056,28344320,7929856),'subsdk0':(3506176,3244032,409600),'sdk':(6701056,6275072,671744)}
 BUNDLE='org.nxnative.'+TITLE.lower()
 APP='Payload/DmIOS.app/'
-VERSION='3.0.85'
+VERSION='3.0.86'
 
 def inspect(binary,blank):
     magic,cpu,_,kind,n,size,_,_=struct.unpack_from('<8I',binary)

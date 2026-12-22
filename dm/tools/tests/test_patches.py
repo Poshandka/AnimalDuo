@@ -64,6 +64,29 @@ class Registry(unittest.TestCase):
             self.assertFalse({k for k in vars(m) if k.isupper() and k not in ('CUTS', 'OBS', 'FRAME_STEP', 'VIEW', 'MATCH_CUTS')} - set(dir(__import__('nso_asm'))),
                              f'{p}: a table patch_nso.py does not read')
 
+    def test_room_loader_status_updates(self):
+        # The two writers race on one shared word. Check the actual emitted
+        # instructions, including the lock address and the old flags for TBZ.
+        from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
+        profile = MODS[REPO / "dm/games/01006F8002326000/patches.py"]
+        updates = {at: (bytes.fromhex(old), bytes.fromhex(new)) for at, old, new, _ in
+                   profile.CUTS["ff1d1c05670db6021c85b624a710b963"]}
+        dis = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+
+        def instructions(at):
+            old, new = updates[at]
+            self.assertEqual(len(old), len(new))
+            return [(i.mnemonic, i.op_str) for i in dis.disasm(new, at)]
+
+        old, new = updates[0x3e3b6c0]
+        self.assertEqual(old[4:12], new[4:12])
+        hit = instructions(0x3e3b6c0)
+        self.assertEqual(len(hit), 5)
+        self.assertEqual(hit[0], ("add", "x8, x21, #0xc"))
+        self.assertEqual(hit[3:], [("mov", "w9, #0x8000"), ("stclr", "w9, [x8]")])
+        self.assertEqual(instructions(0x3e3f3b8), [
+            ("add", "x10, x19, #0xc"), ("mov", "w9, #0x100"), ("ldset", "w9, w8, [x10]")])
+
     def test_function_match_rules(self):
         from nso_match import validate
         for p, m in MODS.items():

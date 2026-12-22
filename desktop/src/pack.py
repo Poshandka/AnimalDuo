@@ -4,7 +4,7 @@ from pathlib import Path
 from stages import TITLE,CHAIN,MODULES,UPDATE,ensure,emit
 import host
 MARKER='Movie/OpeningMovie.webm'
-NAME='AnimalDuo-3.0.85-Standalone.ipa'
+NAME=f'AnimalDuo-{host.VERSION}-Standalone.ipa'
 PREFIX=host.APP
 NO_COMPRESS=('.barslistpack','.bwav','.pack','.srsizetable','.szs','.webm','.xtx','.zs','.metallib')
 INDEX='dm/resource-files.plist'

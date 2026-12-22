@@ -313,6 +313,13 @@ The guest address space, heaps, pools, virtual address memory and the allocators
 - **Found on:** [The Legend of Zelda: Breath of the Wild](https://github.com/seedds/nxnative/blob/b7a5cd43453722d448e07407d88a9c05ed294492/dm/games/01007EF00011E000/README.md): GitHub issue #9 (iPhone 16 Pro Max, handheld), killed in the first shrine. An 8 GB iPhone gives this app about 3.4 GB (resident plus `headroom to the system memory limit` stayed at 3,375 MB); resident memory grew from 2.6 GB at the shrine load until the kill. On the Mac a host without that pool grew 1 MB a frame in the shrine (GPU 3.0 → 4.4 GB in 2,400 frames); with it the shrine stays at 2.7–2.9 GB resident and 1.5–1.7 GB GPU, idle or walking (vmmap at 2.8 GB: about 1.6 GB guest memory, 0.75 GB private textures, 0.17 GB IOAccelerator).
 - **Note:** found on the way: dead texture serials and the fixed-size pool tracking table ([Dead texture serials kept in a ghost table](nvn-objects.md#dead-texture-serials-kept-in-a-ghost-table), [Memory-pool tracking table grows in blocks](nvn-objects.md#memory-pool-tracking-table-grows-in-blocks)).
 
+### Pool retirement scans every live buffer
+
+- **Symptom:** Releasing many pools at a scene boundary consumes a substantial part of a frame even when no pipelines are compiled.
+- **Cause:** Each removal linearly searched the dense registrations, then asked a mutable array to compare every live buffer by value while holding the pool mutex.
+- **Fix:** Reuse the sorted address index when available. For aliases, detach the first dense registration as before. Move its replacement and its strong owner together, then remove the last array entry. Leave GPU retirement ordered by the existing submission fence.
+- **Found on:** [Animal Crossing: New Horizons](../../dm/games/01006F8002326000/README.md#local-142-rendering-and-memory-checks).
+
 ### Upload staging grows within one rendering submission
 
 - **Symptom:** travelling produces a brief multi-GB footprint spike, then memory returns to its earlier level; periodic memory lines can miss the peak. Upload diagnostics show many swapped-out blocks still alive in one batch.
@@ -320,6 +327,13 @@ The guest address space, heaps, pools, virtual address memory and the allocators
 - **Fix:** split GPU deswizzle batches before another block would exceed 128 MiB. The three upload allocator slots provide backpressure, publishing deferred commits before waiting. Retire overflow and CPU-upload staging from the upload completion handler, remove residency and clear its retained array before freeing the slot; keep diagnostic weak-table operations in their own autorelease pools. Rendering destinations keep their existing lifetime. A single texture larger than the batch budget still gets its own block; this is not a cap on all renderer memory.
 - **Check:** `make -C dm/gfx/tests GAME=<id> check_t_upload_budget` uses actual Metal uploads during an open render pass, with direct and deferred encoding and Metal validation. A 2 GiB burst retained 2,048 MiB before the fix; afterwards it peaks at 384 MiB and retains only the three reusable blocks (96 MiB) after upload completion, before the rendering fence. It also checks every uploaded pixel and the render pass's clear. For a game, capture both frequent `phys_footprint` samples and the kernel's peak ledger; the existing `resident` log label denotes footprint, and staging blocks `created in total` is cumulative, not live memory.
 - **Found on:** [The Legend of Zelda: Tears of the Kingdom](https://github.com/seedds/nxnative/blob/b7a5cd43453722d448e07407d88a9c05ed294492/dm/games/0100F2C0115B6000/README.md#memory), investigating issue #147. Mac reproduction and device validation are tracked in the game note.
+
+### Large staging slots persist after a streaming burst
+
+- **Symptom:** GPU staging stays at its largest allocation after a large texture upload, even when subsequent uploads are small.
+- **Cause:** The three reusable slots only grew. Each could keep a 32 MiB block indefinitely. Three pending batches also allowed up to 384 MiB for normal streaming textures.
+- **Fix:** Bound normal batches at 64 MiB and split only between textures. A single larger texture still gets a dedicated allocation. Once eight successive uses fit in 4 MiB, resize on the next small use after the slot has completed. Keep the upload targets until GPU feedback without rebuilding a set for every mip and slice. Failed uploads still use the weak recovery table.
+- **Found on:** [Animal Crossing: New Horizons](../../dm/games/01006F8002326000/README.md#local-142-rendering-and-memory-checks).
 
 ### GPU readback without an autorelease pool
 

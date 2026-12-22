@@ -1,4 +1,4 @@
-"""AnimalDuo 3.0.85. Run the existing offline conversion components for one profile.
+"""AnimalDuo 3.0.86. Run the existing offline conversion components for one profile.
 Only the caller's newly-created private work directory is writable by this code.
 """
 from pathlib import Path
@@ -7,7 +7,7 @@ import json, os, sys, time, tempfile, subprocess, shutil, re
 TITLE = '01006F8002326000'
 UPDATE = 'v2228224'
 MODULES = ('main','subsdk0','sdk')
-CHAIN = 'd374e783beec'
+CHAIN = '60e8164af967'
 class InputError(Exception): pass
 
 def ensure(ok, msg):

@@ -145,6 +145,16 @@ $(B)/t_haptics: t_haptics.c ../hle_haptics.c ../hle_haptics.h ../dm_input.h | $(
 	clang -O1 -g -Wall -Werror -I.. -o $@ t_haptics.c ../hle_haptics.c
 $(B)/t_haptics_apple: t_haptics_apple.m ../haptics_apple.m ../haptics_apple.h ../hle_haptics.c ../hle_haptics.h | $(B)
 	clang -O1 -g -fobjc-arc -Wall -Werror -I.. -o $@ t_haptics_apple.m ../hle_haptics.c -framework Cocoa -framework GameController -framework CoreHaptics
+run: check-performance
+.PHONY: check-performance
+check-performance: $(B)/t_performance
+	$(B)/t_performance -1 0
+	$(B)/t_performance 0 1800
+	$(B)/t_performance 125 7500
+	$(B)/t_performance 240 14400
+	$(B)/t_performance 241 1800
+$(B)/t_performance: t_performance.m ../performance_apple.m | $(B)
+	clang -O1 -g -fobjc-arc -Wall -Werror -I.. -o $@ t_performance.m -framework Foundation
 $(B)/t_save_sync: t_save_sync.m ../save_sync_apple.m ../save_sync_apple.h $(GAME_H) | $(B)
 	clang -O1 -g -fobjc-arc -Wall -Werror -Wno-deprecated-declarations -I.. $(GINC) -o $@ t_save_sync.m -framework Foundation
 $(B)/t_time: t_time.c ../hle_time.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -248,8 +258,8 @@ $(B)/t_view_state: t_view_state.c ../hle_view.c ../front.h ../dm.h ../control_pr
 $(B)/t_view_state_tsan: t_view_state.c ../hle_view.c ../front.h ../dm.h ../control_presentation.h $(GAME_H) | $(B)
 	clang -O1 -g -Wall -Wno-unused-function -fsanitize=thread $(GINC) -o $@ t_view_state.c
 
-$(B)/t_present_layout: t_present_layout.c ../present_layout.h
+$(B)/t_present_layout: t_present_layout.c ../present_layout.h | $(B)
 	clang -O1 -Wall -Werror -o $@ $<
 
-$(B)/t_view_input: t_view_input.c ../hle_view.c ../hle_touch.c ../front.h $(GAME_H)
+$(B)/t_view_input: t_view_input.c ../hle_view.c ../hle_touch.c ../front.h $(GAME_H) | $(B)
 	clang -O1 -g -Wall -Wno-unused-function $(GINC) -o $@ t_view_input.c ../hle_touch.c

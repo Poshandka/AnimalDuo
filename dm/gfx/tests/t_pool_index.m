@@ -16,7 +16,12 @@ static int checks, fails;
 enum { N = 64, TOTAL = 72 };
 static struct { uint8_t *p; size_t n; int live; } ranges[TOTAL];
 static void add_range(int i, uint8_t *p, size_t n) { ranges[i].p=p; ranges[i].n=n; ranges[i].live=1; mtl_pool_add(p,n); }
-static void remove_range(int i) { mtl_pool_del(ranges[i].p); ranges[i].live=0; }
+static void remove_range(int i) {
+    int count = g_npool;
+    mtl_pool_del(ranges[i].p); ranges[i].live=0;
+    CHECK(g_npool == count - 1 && g_keep.count == g_npool, "one owner per live pool");
+    for (int j=0;j<g_npool;j++) CHECK(g_keep[j] == g_pools[j].buf, "dense swap preserves buffer identity");
+}
 static int expected(uintptr_t a,size_t n) {
     for(int i=0;i<TOTAL;i++)if(ranges[i].live && a>=(uintptr_t)ranges[i].p && a+n<=(uintptr_t)ranges[i].p+ranges[i].n)return 1;
     return 0;
@@ -55,12 +60,23 @@ int main(void) { @autoreleasepool {
     setenv("DM_PSO_MANIFEST","off",1);mtl_init();size_t page=getpagesize(),bytes=(TOTAL+4)*page;
     uint8_t *memory=mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);if(memory==MAP_FAILED)return 2;
     for(size_t i=0;i<bytes;i++)memory[i]=(uint8_t)(i/page+1);
+    add_range(0,memory,page);
+    mtl_pool_del(memory+1);
+    CHECK(g_npool==1 && !g_pidx_ok, "removing an unknown key before any lookup is a no-op");
+    remove_range(0);
     query((uintptr_t)memory,1); // the first lookup is deliberately before any registration
     for(int i=0;i<N;i++){int k=i*37%N;add_range(k,memory+k*page+17,page-34);query((uintptr_t)ranges[k].p+9,32);}
     cached_reader(memory+(N+6)*page,page);
     add_range(N,memory+3,5*page-6);add_range(N+1,memory+12*page+3,2*page-6);
     add_range(N+3,memory+3,5*page-6);add_range(N+4,memory+3,5*page-6);
+    int first=0;
+    while(first<g_npool && g_pools[first].key!=memory+3) first++;
+    id firstAlias=first<g_npool ? g_keep[first] : nil;
+    CHECK(firstAlias!=nil,"found first equal-start registration");
+    mtl_pool_del(memory+4);
+    CHECK(first<g_npool && g_keep[first]==firstAlias,"an interior address is not a registration key");
     remove_range(N+4); // remove one of several equal-start registrations
+    CHECK([g_keep indexOfObjectIdenticalTo:firstAlias]==NSNotFound,"only the first dense equal-start registration retires");
     query((uintptr_t)memory+page-64,128);query((uintptr_t)memory+20*page-64,128);
     // Hold an old resource while its range is removed and registered again.
     uint8_t *isolated=memory+(N+5)*page;add_range(N+2,isolated,page);void *b=NULL;uint64_t off=0;

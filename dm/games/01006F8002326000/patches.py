@@ -1,8 +1,26 @@
-# ACNH 3.0.3 adaptive view; all sites are keyed by the verified main build.
+# ACNH 3.0.3 loader and adaptive view, keyed by the verified main build.
 import struct
 from pathlib import Path
 import hashlib
 from nso_asm import B, STP_PRE, LDP_POST, STRX, relocated_words
+
+# A cache hit drops bit 15 while another loader can report a missing optional
+# texture in bit 8 of the same aligned word. The old load/modify/store pair
+# could erase that result. The error reader then returned -1 instead of 5 and
+# the actor polled its already released request forever. These are ordinary
+# guest memory accesses, outside the host's scheduler and file services.
+# Use relaxed LSE bit operations on both sides. Keep the cache mutex address
+# calculation in place and return the old flags in w8 for the writer's TBZ.
+# Both temporary registers are dead before the next call. No change to the
+# wait, release, fallback or error-handling paths.
+CUTS={"ff1d1c05670db6021c85b624a710b963":[
+    (0x3e3b6c0, "a80e40b940de00d00000239108791012a80e00b9",
+     "a832009140de00d000002391090090521f1129b8",
+     "resource cache hit: add x8,x21,#12 / keep adrp and add / mov w9,#0x8000 / stclr w9,[x8]"),
+    (0x3e3f3b8, "680e40b909011832690e00b9",
+     "6a32009109208052483129b8",
+     "optional resource miss: add x10,x19,#12 / mov w9,#0x100 / ldset w9,w8,[x10]"),
+]}
 
 # BEGIN GENERATED VIEW CODE
 # Generated from view.s by dm/tools/gen_view_stubs.py; do not edit.

@@ -401,7 +401,7 @@ private struct Panel:View {
     view.sizingOptions=[]
     view.frame=box
     let win=NSWindow(contentRect:box,styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
-    win.title="AnimalDuo 转译助手 1.4.1"
+    win.title="AnimalDuo 转译助手 1.4.2"
     win.titlebarAppearsTransparent=true
     win.titleVisibility = .hidden
     win.isMovableByWindowBackground=true

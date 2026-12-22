@@ -1,15 +1,15 @@
 {
-  "project_version": "1.4.1",
-  "application_build": "3.0.85",
+  "project_version": "1.4.2",
+  "application_build": "3.0.86",
   "game_version": "3.0.3",
-  "source_baseline_commit": "022b2374b88328034835f456fdcd496b8d1a3494",
-  "source_scope": "AnimalDuo 1.4 with desktop Mac native app output, both builder clients, build and packaging scripts, tests and documentation. Application runtime is unchanged. The only dm/ change is the Mac packaging tool.",
+  "source_baseline_commit": "10a9c8b7b742b9e9a927a5e376644b905c16df1d",
+  "source_scope": "AnimalDuo runtime, loader fix, rendering and performance changes, both desktop builders, packaging scripts, tests and bilingual documentation.",
   "source_only_distribution": false,
   "privacy_audit": {
-    "allowlisted_files": 1530,
+    "allowlisted_files": 1533,
     "private_paths_credentials_or_device_identifiers_found": 0,
-    "new_or_changed_binary_files": 2,
-    "unchanged_public_binary_files": 77,
+    "new_or_changed_binary_files": 0,
+    "unchanged_public_binary_files": 79,
     "unreviewed_new_literal_uuid_values": 0,
     "game_resources_saves_keys_pairing_bookmarks_signing_raw_logs_or_local_history_included": false,
     "original_licenses_and_component_notices": "Retained. Local changes recorded in RELEASE-NOTICES.txt",
@@ -19,14 +19,33 @@
     ]
   },
   "release_preparation_checks": {
-    "desktop_builder_version": "1.4.1",
+    "desktop_builder_version": "1.4.2",
     "mac_builder_signature_and_both_target_checks": "PASS",
-    "mac_desktop_packaging_and_chain_tests": {
-      "run": 71,
-      "passed": 71
+    "shader_build": {
+      "chain": "60e8164af967",
+      "mac_shaders": 9766,
+      "ios_shaders": 9766,
+      "metal_compiler_warnings": 0,
+      "translator_diagnostics": 5
     },
-    "mac_native_conversion": "Full local native build with 9766 compiled shaders and a short launch, island and inventory check before release packaging.",
-    "windows_preview": "Verified package inventory, runtime loading and window startup on a hosted Windows x64 runner.",
+    "mac_endurance": {
+      "target": "Apple M4, macOS 27.3, 960x540, offline, no audio output, smoothing off",
+      "active_seconds": 7210.48,
+      "room_round_trips": 266,
+      "loading_timeouts": 0,
+      "unexpected_exits": 0,
+      "peak_mib": 2048.3,
+      "displayed_fps": 29.9983,
+      "intervals_over_100_ms": 4,
+      "save_copy_relaunch": "pass"
+    },
+    "ios_blank_host": "Verified the empty host and all nine module slots using a private test copy.",
+    "windows_preview": "Cross-built and verified all 996 files against the package manifest. Windows execution is a separate test.",
+    "python_tests": {
+      "run": 454,
+      "passed": 441,
+      "skipped": 13
+    },
     "documentation_tests": {
       "run": 4,
       "passed": 4
@@ -37,11 +56,13 @@
       "obsolete_baseline_entries": 0
     }
   },
-  "hosted_checks": "See GitHub Actions for the release commit. Local tool tests are separate from device validation.",
+  "hosted_checks": "Consult GitHub Actions for the exact release commit. Local checks do not cover physical mobile devices.",
   "physical_devices_installed_or_modified": false,
   "remaining_validation": [
-    "End-to-end conversion on Windows",
-    "Long-session gameplay",
+    "Two brief stalls on the Mac route",
+    "Five translator diagnostics for one vertex program",
+    "Physical iPhone and iPad endurance tests",
+    "Windows end-to-end conversion",
     "Physical-device Wi-Fi and iCloud handoff",
     "Complete Duo folding acceptance"
   ]

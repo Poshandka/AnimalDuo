@@ -649,6 +649,26 @@ def vs_pad(key, src):
     k = src.find('main0_out out = {};') + len('main0_out out = {};')
     return src[:k] + ''.join(f'\n    out.dm_pad{l} = float4(0.0, 0.0, 0.0, 1.0);' for l in miss) + src[k:], miss
 
+def vs_live_predicates(src):
+    """Drop dead, pure mask comparisons left by SPIRV-Cross before cloning the vertex entry point."""
+    # Restrict the backwards sweep to SSA scalars, literal masks and constant-buffer
+    # reads. Never discard a call, atomic, non-constant load or control-flow statement.
+    if ' ? (-1) : 0) != 0;' not in src:
+        return src
+    constant = r'as_type<int>\(\(\*spvDescriptorSet\d+\.vp_c\d+\)\._m\d+\[\d+\]\.[xyzw]\)'
+    pure = re.compile(r'!_\d+|_\d+ (?:\|\||&&) _\d+|\(_\d+ \? \(-1\) : 0\) != 0|'
+                      r'_\d+ > [0-9]+\.[0-9]+|(?:_\d+ == |[0-9]+ & )' + constant)
+    ident = re.compile(r'\b_\d+\b')
+    decl = re.compile(r' +(?:bool|int) (_\d+) = (.+);')
+    refs = collections.Counter(ident.findall(src))
+    lines = src.splitlines(keepends=True)
+    for i in reversed(range(len(lines))):
+        m = decl.fullmatch(lines[i].rstrip('\r\n'))
+        if m and refs[m[1]] == 1 and pure.fullmatch(m[2]):
+            refs.subtract(ident.findall(m[2]))
+            lines[i] = ''
+    return ''.join(lines)
+
 def vs_init(src):
     """Every vertex shader output starts as (0,0,0,1) before the translated body runs: on the hardware that is what an unwritten component reads. The translator's source starts with out = {}, all zeros;
     Ryujinx initializes the components the next stage reads this way when it links stages, and since every shader is translated offline on its own without knowing what the next stage reads, all are
@@ -894,7 +914,11 @@ def finish(key, w, j, c1):
         try: return geometry_finish(key, w, j, c1)
         except (ValueError, subprocess.CalledProcessError) as e: return 'geometry failed', str(e)[:160], None
     if j['stage'] == 'vs': spv_single_lane(os.path.join(w, key + '.spv'))   # one-lane subgroups (see spv_single_lane)
-    r = subprocess.run(['spirv-cross', *dmsh_atomic.cross_args(XC, os.path.join(w, key + '.spv')), os.path.join(w, key + '.spv'), '--output', msl], capture_output=True, text=True)
+    # A fragment discard does not terminate the MSL function. The epilogue can
+    # still read an unwritten phi temporary. Initialize at SPIRV-Cross emission,
+    # including temporaries in nested control flow and framebuffer-fetch variants.
+    cross = XC + ['--force-zero-initialized-variables'] if j['stage'] == 'ps' else XC
+    r = subprocess.run(['spirv-cross', *dmsh_atomic.cross_args(cross, os.path.join(w, key + '.spv')), os.path.join(w, key + '.spv'), '--output', msl], capture_output=True, text=True)
     if r.returncode: return 'MSL failed', r.stderr.strip()[:160], None
     src = open(msl).read()
     if j['stage'] == 'vs':   # second pass: re-translate with inputs that are only used as integers reported as uint (see int_inputs)
@@ -912,7 +936,7 @@ def finish(key, w, j, c1):
     src = precise(src); open(msl, 'w').write(src)   # min / max / clamp with Maxwell's NaN results (see precise)
     pad = []
     if j['stage'] == 'vs':   # outputs start as (0,0,0,1) (see vs_init); no point size beside a layer output (see vs_layer)
-        src = vs_layer(vs_init(src)); open(msl, 'w').write(src)
+        src = vs_layer(vs_init(vs_live_predicates(src))); open(msl, 'w').write(src)
     if j['stage'] == 'vs' and PAIRS.get(key):   # outputs the pixel shader reads but the vertex shader does not write get (0,0,0,1) (see vs_pad)
         src, pad = vs_pad(key, src)
         if pad: open(msl, 'w').write(src)

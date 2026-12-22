@@ -361,6 +361,13 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Fix:** the composite-program path ([Programs bound per stage](rendering.md#programs-bound-per-stage)) does all the pairing at replay. When every pixel shader input is a plain `float4` at fixed locations, `shader_split.py` pairs every vertex shader with a *cover*: the fewest pixel shaders whose inputs together are every input any pixel shader reads. `vs_pad` then gives each vertex shader all of them, and any vertex / pixel combination links.
 - **Found on:** [13 Sentinels: Aegis Rim](https://github.com/seedds/nxnative/blob/b7a5cd43453722d448e07407d88a9c05ed294492/dm/games/01003FC01670C000/README.md): 838 `ProgramSetShaders` at startup; every pixel shader input is a plain `float4` at locations 1–9 (the SPH input map, words 6–13, matches the translated MSL inputs for all 375 pixel shaders), so the cover is one shader.
 
+### Uninitialized fragment temporaries and unused vertex masks
+
+- **Symptom:** Metal reports conditional reads of uninitialized values in a fragment function or unused scalar predicates in a vertex function. A generated variant can repeat the same warning.
+- **Cause:** Discarding the fragment does not end the generated MSL function. Some paths reach the output epilogue or a short circuit test without assigning a temporary. The vertex translator can also leave a chain of integer mask tests whose result has no consumer.
+- **Fix:** Request zero initialization during fragment SPIRV-Cross emission, before generating variants. Walk vertex declarations backwards and remove only unused numbered scalars with recognized side-effect-free expressions. Preserve live dependencies, unknown loads, calls and atomics. See test_dmsh_temporaries.py.
+- **Found on:** [Animal Crossing: New Horizons](../../dm/games/01006F8002326000/README.md#local-142-rendering-and-memory-checks).
+
 ### Unwritten components of a written output start as (0, 0, 0, 1)
 
 - **Symptom:** outdoors dim and nothing casts a sun shadow (every shadow-map lookup fails).

@@ -1,9 +1,11 @@
-AnimalDuo 转译助手 1.4.1  ·  Mac 原生应用与 IPA
+AnimalDuo 转译助手 1.4.2  ·  Mac 原生应用与 IPA
+
+新版更换了着色器编译流程，修复了反复进屋时可能卡住的资源加载问题。请备份现有存档，用 1.4.2 重新生成完整应用。
 
 在左上方选择要生成的版本。切换时会保留已选文件，生成中的任务不会被切换或关闭。
 
-• Mac 原生应用   在 Apple 芯片 Mac 上生成可独立运行的 AnimalDuo-3.0.85-Mac.app。需要 macOS 27 或更高版本和 macOS 27 SDK。应用在本机编译并签名，完成后可以点击「打开游戏」，也可以在访达中双击。无需安装 IPA 或启动转译助手。应用采用本机临时签名，未经 Apple 公证。
-• iPhone / iPad   生成适用于 iOS 26 或 iPadOS 26 及以上的 AnimalDuo-3.0.85-Standalone.ipa。请先备份现有存档，再使用支持大文件的工具签名和安装。此选项不生成 Mac 应用。
+• Mac 原生应用   在 Apple 芯片 Mac 上生成可独立运行的 AnimalDuo-3.0.86-Mac.app。需要 macOS 27 或更高版本和 macOS 27 SDK。应用在本机编译并签名，完成后可以点击「打开游戏」，也可以在访达中双击。无需安装 IPA 或启动转译助手。应用采用本机临时签名，未经 Apple 公证。
+• iPhone / iPad   生成适用于 iOS 26 或 iPadOS 26 及以上的 AnimalDuo-3.0.86-Standalone.ipa。请先备份现有存档，再使用支持大文件的工具签名和安装。此选项不生成 Mac 应用。
 
 使用方法
 

@@ -26,7 +26,7 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
-def build(base, dest):
+def build(base, dest, packages=None):
     if digest(base) != BASE_SHA256:
         raise ValueError("Provide the official 1.4 Mac builder zip with its original checksum")
     dest.mkdir(parents=True, exist_ok=True)
@@ -43,11 +43,18 @@ def build(base, dest):
         sources = resources / "sources"
         props = plistlib.loads((c / "Info.plist").read_bytes())
         props.update(CFBundleShortVersionString=(DESKTOP.parent / "VERSION").read_text().strip(),
-                     CFBundleVersion="16", NSRemovableVolumesUsageDescription="读取所选文件并在指定位置生成 Mac 应用或 IPA。")
+                     CFBundleVersion="17", NSRemovableVolumesUsageDescription="读取所选文件并在指定位置生成 Mac 应用或 IPA。")
         (c / "Info.plist").write_bytes(plistlib.dumps(props))
         manifest = json.loads((DESKTOP / "src/packages.json").read_bytes())
+        # The empty host and the translator must use the same shader chain.
+        # The pinned launcher archive supplies the surrounding runtime only.
+        if set(manifest) != {"engine.zip", "blank-host.zip"}:
+            raise ValueError("Unexpected runtime manifest")
+        if packages is not None:
+            for name in manifest:
+                shutil.copyfile(packages / name, tools / name)
         if any(digest(tools / n) != expected for n, expected in manifest.items()):
-            raise ValueError("Base runtime does not match this checkout")
+            raise ValueError("Provide matching engine.zip and blank-host.zip with --packages")
         for name in SCRIPTS:
             shutil.copyfile(DESKTOP / "src" / name, tools / name)
         (tools / "mac").mkdir()
@@ -75,5 +82,6 @@ if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("base", type=Path, help=ARCHIVE)
     args.add_argument("output", type=Path, help="A new or empty output directory")
+    args.add_argument("--packages", type=Path, help="Directory with the version-matched, pinned engine and empty iOS host")
     options = args.parse_args()
-    print(build(options.base.resolve(), options.output.resolve()))
+    print(build(options.base.resolve(), options.output.resolve(), options.packages))

@@ -1,4 +1,4 @@
-AnimalDuo desktop builder 1.4.1 for application 3.0.85
+AnimalDuo desktop builder 1.4.2 for application 3.0.86
 Local, unmodified player inputs only. Do not redistribute personal IPA files or generated game apps.
 
 The iOS host incorporates GPL-3.0-or-later components. Their licenses, source and upstream notices are retained under tools/engine.zip (AnimalDuo/LICENSE, LICENSES.txt, dm/third_party and dm/games). This archive also carries the engine source, Swift UI, original tools, profile and compiler chain. Sources for the desktop front ends and the resource-free iOS host recipe are in sources/. The open-source companion labels are supplied as text in companion-labels.json instead of the upstream project’s serialized localization containers. This package excludes game artwork, binaries, private templates, game shader libraries and player data.
