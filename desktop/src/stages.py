@@ -21,7 +21,8 @@ STEPS={
     'extract DLC':('读取追加内容',10,11),
     'rewrite':('转译程序模块',11,21),
     'shader split':('分析图形数据',21,28),
-    'iOS shaders':('编译着色器',28,89)
+    'iOS shaders':('编译着色器',28,89),
+    'Mac shaders':('编译 Mac 着色器',28,89)
 }
 LABELS={
     'check':('检查依赖和应用模板',1), 'checked':('环境检查通过',3),
@@ -35,7 +36,10 @@ def emit(stage, **details):
         if stage=='pack' and details.get('bytes'):
             label+=f"  ·  {details['bytes']/1e9:.2f} GB"
             step+=min(5,int(details['bytes']/2e9))
-        if stage=='done':label=f"已生成 {details['size']/1e9:.2f} GB 的完整 IPA，安装前需要签名。"
+        if stage=='done':
+            if details.get('target')=='mac-app':
+                label=f"Mac 应用已生成并通过本机签名验证，大小 {details['size']/1e9:.2f} GB。"
+            else:label=f"已生成 {details['size']/1e9:.2f} GB 的完整 IPA，安装前需要签名。"
         details.setdefault('message',label)
         details.setdefault('percent',step)
     print(json.dumps(dict(ev='local',stage=stage,**details),ensure_ascii=False),flush=True)
@@ -44,13 +48,23 @@ def status(obj):
     name=obj.get('name')
     if name not in STEPS or obj.get('ev') not in ('stage','progress'):return
     text,lower,upper=STEPS[name]
+    # ShaderWatch restarts its counter for each pass. Never report the cache
+    # scan as completed compilation, or use the scan rate for the compile ETA.
+    shader=name in ('iOS shaders','Mac shaders')
+    phase=obj.get('step')
+    if shader:
+        if phase=='cache check':text,lower,upper='核对着色器缓存',28,29
+        elif phase=='translating':text,lower,upper='转换着色器',29,31
+        elif phase=='compiling':lower,upper=31,88
+        elif phase=='finishing':text,lower,upper='整理着色器库',88,89
+        elif not phase:text,upper='准备着色器',28
     val=lower
     if obj.get('total') and obj.get('done') is not None:
         amount=max(0,min(1,obj['done']/obj['total']))
         val=int(lower+(upper-lower)*amount)
-        if name=='iOS shaders':
+        if shader:
             text+=f"  ·  {int(obj['done']):,} / {int(obj['total']):,}"
-            if obj.get('eta') and obj['eta']>60 and obj['done']>120:
+            if phase=='compiling' and obj.get('eta') and obj['eta']>60 and obj['done']>120:
                 text+=f"  ·  预计还需 {int(obj['eta']/60)+1} 分钟"
     emit('building',percent=val,message=text)
 
@@ -89,7 +103,7 @@ def prepare_environment(work):
     tempfile.tempdir=str(temp)
     return dict(os.environ)
 
-def run(repo,work,folder,key):
+def run(repo,work,folder,key,*,mac=False):
     start=time.monotonic()
     env=prepare_environment(work)
     for name in ['dm/tools','dm/games']:
@@ -126,12 +140,12 @@ def run(repo,work,folder,key):
     a.split_shaders(sys.executable,repo,[extracted/'RomFS'],[extracted/'ExeFS/main'],sh/'pkg',env,logs,g,dlc_roms=dlc)
     xlate=repo/'dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate'
     # Each job is clean. We never look in another player's files or use a bundled shader cache.
-    a.build_shaders(sys.executable,repo,sh,xlate,env,logs,g)
+    libraries=a.build_shaders(sys.executable,repo,sh,xlate,env,logs,g,mac=mac)
     msg=(logs/'dmsh_build.log').read_text(errors='replace')
     result=re.search(r'shaders (\d+): ok (\d+)',msg)
     ensure(result and result[1]==result[2] and int(result[1])>0,'有着色器未成功编译。请检查 Metal 版本和输入文件。')
     count=int(result[1])
-    ensure(sum(1 for p in (sh/'ios'/('b-'+CHAIN)).glob('*_b.metallib') if p.stat().st_size>0)==count,'着色器文件不完整。')
+    ensure(sum(1 for p in (libraries/('b-'+CHAIN)).glob('*_b.metallib') if p.stat().st_size>0)==count,'着色器文件不完整。')
     facts=dict(dlc=len(dlc),modules=len(MODULES),shaders=count,shader_warnings=msg.count('warning:'),seconds=round(time.monotonic()-start,1))
     (work/'prepared.json').write_text(json.dumps(facts))
     emit('prepared',**facts)

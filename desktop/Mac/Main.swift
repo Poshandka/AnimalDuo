@@ -38,7 +38,24 @@ private enum Launch {
     }
 }
 
+private enum OutputTarget:String,CaseIterable {
+    case mac="mac-app", ios="ios"
+
+    static var initial:Self {
+        if #available(macOS 27.0, *) {return .mac}
+        return .ios
+    }
+    var title:String { self == .mac ? "Mac 原生应用" : "iPhone / iPad" }
+    var symbol:String { self == .mac ? "macbook" : "ipad.and.iphone" }
+    var action:String { self == .mac ? "生成 Mac 应用" : "生成完整 IPA" }
+    var hint:String {
+        self == .mac ? "需要 Apple 芯片和 macOS 27 或更高版本，请预留 32 GiB。"
+                     : "请预留至少 32 GiB 空间，生成的 IPA 需要签名后安装。"
+    }
+}
+
 @MainActor private final class Model: NSObject,ObservableObject,NSWindowDelegate {
+    @Published private(set) var target=OutputTarget.initial
     @Published var game:URL?
     @Published var key:URL?
     @Published var destination:URL?=isLocal ? folderOfApp : nil
@@ -51,10 +68,28 @@ private enum Launch {
     @Published var passed=false
     @Published var drop=false
     weak var window:NSWindow?
+    private var activity:NSObjectProtocol?
+    private(set) var started=Date()
     func windowShouldClose(_ sender:NSWindow)->Bool { !busy }
     func reset() {
         result=nil; fraction=0; failure=false; passed=false
         message=""
+    }
+    func select(_ value:OutputTarget) {
+        guard !busy, target != value else {return}
+        target=value
+        reset()
+    }
+    func openGame() {
+        guard !busy, target == .mac, let app=result, app.pathExtension=="app" else {return}
+        NSWorkspace.shared.openApplication(at:app,configuration:NSWorkspace.OpenConfiguration()) { _,error in
+            guard error != nil else {return}
+            DispatchQueue.main.async {
+                guard self.result == app else {return}
+                self.failure=true
+                self.message="应用已生成。未能打开时，请在访达中检查应用和系统要求。"
+            }
+        }
     }
     func choose(_ kind:Int,forBuild:Bool=false) {
         let p=NSOpenPanel()
@@ -62,9 +97,9 @@ private enum Launch {
         p.canChooseFiles=kind==1
         p.canCreateDirectories=kind==2
         p.allowsMultipleSelection=false
-        p.title=["选择游戏文件夹","选择自己的本机密钥文件","选择保存 IPA 的文件夹"][kind]
+        p.title=["选择游戏文件夹","选择自己的本机密钥文件",target == .mac ? "选择保存 Mac 应用的文件夹":"选择保存 IPA 的文件夹"][kind]
         p.prompt=forBuild ? "选择并生成" : "选择"
-        if forBuild {p.message="选定文件夹后，将在本机检查环境并生成完整 IPA。"}
+        if forBuild {p.message="选定文件夹后，将在本机检查环境并"+target.action+"。"}
         if kind==1,let type=UTType(filenameExtension:"keys") {
             p.allowedContentTypes=[type];p.directoryURL=game
         } else if kind==2 { p.directoryURL=destination ?? game }
@@ -77,7 +112,8 @@ private enum Launch {
         guard let j=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let state=j["stage"] as? String else {return}
         if let msg=j["message"] as? String {message=msg}
         if let progress=j["percent"] as? NSNumber {fraction=max(fraction,min(100,progress.doubleValue))}
-        if let f=j["file"] as? String, state=="done",localFiles.fileExists(atPath:f){result=URL(fileURLWithPath:f)}
+        if let f=j["file"] as? String, state=="done", j["target"] as? String == target.rawValue,
+           localFiles.fileExists(atPath:f) {result=URL(fileURLWithPath:f)}
         if state=="failed" {failure=true}
         if state=="checked" || result != nil {passed=true}
     }
@@ -87,7 +123,7 @@ private enum Launch {
         guard let output else {choose(2);return}
         reset()
         checking = !build
-        var args=[build ? "convert" : (game==nil ? "verify-tool":"check"),"--output",output.path]
+        var args=[build ? "convert" : (game==nil ? "verify-tool":"check"),"--target",target.rawValue,"--output",output.path]
         if let game { args+=["--input",game.path] }
         if let key { args+=["--keys",key.path] }
         do {
@@ -96,6 +132,10 @@ private enum Launch {
             process.standardOutput=pipe
             process.standardError=FileHandle.nullDevice
             try process.run()
+            started=Date()
+            if build {
+                activity=ProcessInfo.processInfo.beginActivity(options:.userInitiated,reason:"AnimalDuo 本地转译")
+            }
             busy=true
             window?.standardWindowButton(.closeButton)?.isEnabled=false
             message="正在检查本机环境…"
@@ -113,6 +153,7 @@ private enum Launch {
                 }
                 process.waitUntilExit()
                 DispatchQueue.main.async {
+                    if let token=self.activity {ProcessInfo.processInfo.endActivity(token); self.activity=nil}
                     self.busy=false
                     self.window?.standardWindowButton(.closeButton)?.isEnabled=true
                     if process.terminationStatus != 0 || !self.passed || (build && self.result == nil) {
@@ -137,7 +178,6 @@ private let teal=Color(ink:"226e5e")
 private let moss=Color(ink:"277458")
 private let rust=Color(ink:"a63e2b")
 private let secondaryInk=Color(ink:"806e57")
-private let hint="请预留至少 32 GiB 空间，生成的 IPA 需要签名后安装。"
 
 private struct Art: View {
     static let art: [String:CGImage] = {
@@ -205,15 +245,29 @@ private struct Panel:View {
     @ObservedObject var state:Model
     @Environment(\.accessibilityReduceMotion) var reduced
     private var heading:some View {
-        HStack(spacing:0){
-            Text("转译助手").frame(width:98)
-            Text("iPhone / iPad").frame(width:118)
-            Text("v1.4").frame(width:69)
+        HStack(spacing:2) {
+            ForEach(OutputTarget.allCases,id: \.self) { option in
+                let selected=state.target == option
+                Button { state.select(option) } label:{
+                    HStack(spacing:6) {
+                        Image(systemName:option.symbol).font(.system(size:15,weight:.semibold))
+                        Text(option.title).font(.system(size:14,weight:.bold,design:.rounded))
+                    }
+                    .foregroundStyle(selected ? Color.white:cocoa)
+                    .frame(width:143,height:32)
+                    .background { Capsule().fill(selected ? teal:.clear) }
+                    .contentShape(Capsule())
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(option.title).accessibilityAddTraits(selected ? .isSelected:[])
+                    .help(option == .mac ? "生成独立运行的 macOS 应用 (.app)" : "生成 iPhone 和 iPad 安装包 (.ipa)")
+            }
         }
-        .font(.system(size:14,weight:.bold,design:.rounded))
-        .foregroundStyle(cocoa)
-        .accessibilityElement(children:.ignore)
-        .accessibilityLabel("AnimalDuo 转译助手 1.4，iPhone 和 iPad 版，应用构建 3.0.85")
+        .padding(4)
+        .background { Capsule().fill(Color(ink:"fff9e9")).shadow(color:teal.opacity(0.32),radius:0,y:3) }
+        .animation(reduced ? nil:.easeOut(duration:0.16),value:state.target)
+        .disabled(state.busy)
+        .accessibilityElement(children:.contain)
+        .accessibilityLabel("选择生成的应用类型")
     }
     private func row(_ idx:Int,_ icon:String,_ name:String,_ url:URL?,_ prompt:String)->some View {
         let restore=idx>0 && url != nil
@@ -262,7 +316,7 @@ private struct Panel:View {
     }
     private var status:some View {
         let hasSuccess=state.passed && !state.failure && !state.busy
-        let text=state.message.isEmpty ? hint:state.message
+        let text=state.message.isEmpty ? state.target.hint:state.message
         let tone=state.failure ? rust:(hasSuccess || state.busy ? moss:cocoa)
         return ZStack {
             RoundedRectangle(cornerRadius:22).fill(Color(ink:state.failure ? "ffe7db" : (hasSuccess || state.busy ? "e4f4dc":"f7efd4")))
@@ -273,8 +327,12 @@ private struct Panel:View {
                     .lineLimit(2).minimumScaleFactor(0.84).frame(maxWidth:.infinity,alignment:.leading)
                     .help(text)
                 if state.busy {
-                    Text("\(Int(state.fraction))%").font(.system(size:15,weight:.bold,design:.rounded))
-                        .monospacedDigit().foregroundStyle(teal)
+                    TimelineView(.periodic(from:state.started,by:1)) { timeline in
+                        let seconds=max(0,Int(timeline.date.timeIntervalSince(state.started)))
+                        Text(String(format:"%02d:%02d   %d%%",seconds/60,seconds%60,Int(state.fraction)))
+                            .font(.system(size:14,weight:.bold,design:.rounded))
+                            .monospacedDigit().foregroundStyle(teal).fixedSize()
+                    }
                 }
             }.padding(.horizontal,15).offset(y:state.busy ? -6:0)
             if state.busy {
@@ -298,7 +356,7 @@ private struct Panel:View {
     var body:some View {
         ZStack(alignment:.topLeading) {
             Art("backdrop")
-            heading.frame(height:30).offset(x:47,y:98)
+            heading.offset(x:42,y:96)
             VStack(spacing:1) {
                 row(0,"folder","游戏文件夹",state.game,"拖入本体和 3.0.3 更新所在的文件夹")
                 row(1,"key","本机密钥",state.key,"自动查找游戏文件夹中的 prod.keys")
@@ -306,16 +364,22 @@ private struct Panel:View {
             }.offset(x:58,y:172)
             status.offset(x:58,y:394)
             HStack(spacing:16) {
-                action(state.checking && state.busy ? "检查中…" : "检查环境","glass",.check,state.result == nil ? 202:166) {state.run(false)}
-                if let result=state.result {
-                    action("在访达中显示","ok",.check,177) {
-                        NSWorkspace.shared.activateFileViewerSelecting([result])
+                if let result=state.result, state.target == .mac {
+                    action("重新生成","plane",.check,157) {state.run(true)}
+                    action("在访达中显示","glass",.check,186) {NSWorkspace.shared.activateFileViewerSelecting([result])}
+                    action("打开游戏","ok",.build,213) {state.openGame()}
+                } else {
+                    action(state.checking && state.busy ? "检查中…" : "检查环境","glass",.check,state.result == nil ? 202:166) {state.run(false)}
+                    if let result=state.result {
+                        action("在访达中显示","ok",.check,177) {
+                            NSWorkspace.shared.activateFileViewerSelecting([result])
+                        }
                     }
+                    action(state.busy && !state.checking ? "正在生成…" : (state.result == nil ? state.target.action:"重新生成"),"plane",.build,state.result == nil ? 370:213) {
+                        if state.game==nil {state.choose(0,forBuild:true)}
+                        if state.game != nil {state.run(true)}
+                    }.keyboardShortcut(.defaultAction)
                 }
-                action(state.busy && !state.checking ? "正在生成…" : (state.result == nil ? "生成完整 IPA":"重新生成"),"plane",.build,state.result == nil ? 370:213) {
-                    if state.game==nil {state.choose(0,forBuild:true)}
-                    if state.game != nil {state.run(true)}
-                }.keyboardShortcut(.defaultAction)
             }.disabled(state.busy).offset(x:58,y:467)
         }
         .frame(width:704,height:578,alignment:.topLeading)
@@ -337,7 +401,7 @@ private struct Panel:View {
     view.sizingOptions=[]
     view.frame=box
     let win=NSWindow(contentRect:box,styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
-    win.title="AnimalDuo 转译助手 1.4"
+    win.title="AnimalDuo 转译助手 1.4.1"
     win.titlebarAppearsTransparent=true
     win.titleVisibility = .hidden
     win.isMovableByWindowBackground=true

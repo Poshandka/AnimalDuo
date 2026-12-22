@@ -152,9 +152,10 @@ def build_ipa(repo,work,blank,choice=None):
     (work/'result.json').write_text(json.dumps(facts))
     return pending,facts
 
-def publish(pending,output):
+def publish(pending,output,name=NAME):
+    stem,suffix=os.path.splitext(name)
     for num in range(1,1000):
-        file=output/(NAME if num==1 else NAME.replace('.ipa',f'-{num}.ipa'))
+        file=output/(name if num==1 else f'{stem}-{num}{suffix}')
         if os.path.lexists(file):continue
         try:
             if sys.platform=='darwin':

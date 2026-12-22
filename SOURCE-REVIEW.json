@@ -1,73 +1,48 @@
 {
-  "project_version": "1.4",
+  "project_version": "1.4.1",
   "application_build": "3.0.85",
   "game_version": "3.0.3",
-  "source_baseline_commit": "c318150c3454eeaeeb74c35fb03a3c85222fcf7b",
-  "source_scope": "Complete local 3.0.85 source: Mac/iPad remote companion host, mobile four-page workspace, original-style caching and startup/shoulder fixes. Includes both 1.4 desktop front ends, build scripts and original UI artwork. Desktop archives are separate release assets.",
-  "corresponding_local_source_sha256": "0e49eba7b41045cf2de96fc3a260c2e2e774f5a3f618be7e80aed770091fe764",
-  "runtime_tool_and_test_files_identical_to_frozen_3_0_85": 821,
-  "production_runtime_identical_to_frozen_3_0_85": true,
-  "publication_only_fixture_changes": [
-    "dm/ios/tests/remote_client_check.swift",
-    "dm/ios/tests/test_remote_companion.py"
-  ],
-  "fixture_change_scope": "Use a synthetic client UUID in the Swift fixture. The Python fixture waits for a matching page acknowledgement and the final sort result before testing stale requests. Production behavior is unchanged.",
-  "frozen_source_equivalence": "PASS for production code; documentation, metadata and the stated synthetic test identifier are reviewed separately",
+  "source_baseline_commit": "022b2374b88328034835f456fdcd496b8d1a3494",
+  "source_scope": "AnimalDuo 1.4 with desktop Mac native app output, both builder clients, build and packaging scripts, tests and documentation. Application runtime is unchanged. The only dm/ change is the Mac packaging tool.",
   "source_only_distribution": false,
   "privacy_audit": {
-    "allowlisted_files": 1526,
+    "allowlisted_files": 1530,
     "private_paths_credentials_or_device_identifiers_found": 0,
     "new_or_changed_binary_files": 2,
     "unchanged_public_binary_files": 77,
     "unreviewed_new_literal_uuid_values": 0,
-    "reviewed_explicit_synthetic_fixture_uuid_values": 1,
     "game_resources_saves_keys_pairing_bookmarks_signing_raw_logs_or_local_history_included": false,
-    "public_upstream_authorship_and_generic_external_volume_examples": "Retained unchanged from the public baseline; no live local paths or private contacts are added",
-    "original_licenses_and_component_notices": "Retained; local changes recorded in RELEASE-NOTICES.txt",
+    "original_licenses_and_component_notices": "Retained. Local changes recorded in RELEASE-NOTICES.txt",
     "reviewed_desktop_previews": [
       "desktop/images/builder.png",
       "desktop/images/progress.png"
     ]
   },
   "release_preparation_checks": {
-    "remote_catalog_transport_mobile_host_orientation_and_mac_updater": {
-      "run": 17,
-      "passed": 16,
-      "fixture_specific_skips": 1
+    "desktop_builder_version": "1.4.1",
+    "mac_builder_signature_and_both_target_checks": "PASS",
+    "mac_desktop_packaging_and_chain_tests": {
+      "run": 71,
+      "passed": 71
     },
-    "native_host_unit_suite": "PASS",
-    "documentation_links_and_symptom_index": "PASS",
+    "mac_native_conversion": "Full local native build with 9766 compiled shaders and a short launch, island and inventory check before release packaging.",
+    "windows_preview": "Verified package inventory, runtime loading and window startup on a hosted Windows x64 runner.",
+    "documentation_tests": {
+      "run": 4,
+      "passed": 4
+    },
     "ruff_and_pyright": {
       "existing_findings": 379,
       "new_findings": 0,
       "obsolete_baseline_entries": 0
-    },
-    "desktop_builder_version": "1.4"
+    }
   },
-  "delivered_build_3_0_85_checks": {
-    "native_layout_assertions": 360,
-    "baseline_3_0_84_failures": 10,
-    "orientation_comfort_cloud_selection_resource_and_docs_tests": 13,
-    "universal_unsigned_ios_release": "PASS; SDK 27.2, minimum 26.0",
-    "installed_resource_descriptor": "Unchanged from 3.0.84"
-  },
-  "historical_finite_remote_cycle": {
-    "build": "3.0.83",
-    "page_visits": 320,
-    "timeouts": 0,
-    "scope": "Simulator phone client and native Mac game; not multi-hour physical-device acceptance"
-  },
-  "baseline_hosted_checks": {
-    "commit": "82dbc6bc798dd67e909e38cf8c4d6a5a15468649",
-    "run": 43473315067,
-    "result": "4/4 SUCCESS; applies to the baseline only"
-  },
-  "hosted_checks": "Read the GitHub Actions results for the exact release commit after publication.",
+  "hosted_checks": "See GitHub Actions for the release commit. Local tool tests are separate from device validation.",
   "physical_devices_installed_or_modified": false,
   "remaining_validation": [
-    "Physical-device Wi-Fi",
-    "Multi-device iCloud provider upload/handoff",
-    "Multi-hour game memory/thermal behavior",
-    "Complete native Duo four-direction/folding acceptance"
+    "End-to-end conversion on Windows",
+    "Long-session gameplay",
+    "Physical-device Wi-Fi and iCloud handoff",
+    "Complete Duo folding acceptance"
   ]
 }

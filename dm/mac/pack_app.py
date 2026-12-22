@@ -94,6 +94,8 @@ def info_plist(a, minos, icon):
          'CFBundleInfoDictionaryVersion': '6.0', 'LSMinimumSystemVersion': minos, 'LSArchitecturePriority': ['arm64'], 'NSHighResolutionCapable': True,
          'LSApplicationCategoryType': a.category or 'public.app-category.games', 'DMTitleID': a.title_id.upper(), 'DMRomfsMarker': a.marker or '', 'DMLanguage': a.lang or 'en-US',
          'NSLocalNetworkUsageDescription': 'Find nearby players and connect the phone companion on your local network.', 'NSBonjourServices': ['_nxnative-ldn._tcp', '_animalduo._tcp']}
+    if getattr(a, 'build_version', None): p['CFBundleVersion'] = a.build_version
+    if getattr(a, 'smooth_default', False): p['DMFrameSmoothingDefault'] = True
     if icon: p['CFBundleIconFile'] = 'AppIcon'
     if getattr(a, 'cloud_save_setup', False): p['DMCloudSaveSetup'] = True
     return p
@@ -154,7 +156,7 @@ def selected_inputs(a):
         files += sorted((HERE.parent / 'third_party/eden_duo').glob('LICENSE-*.txt'))
         files += [HERE.parent / 'third_party/eden_duo' / n for n in ('NOTICES.txt', 'UPSTREAM.json')]
         files += [HERE.parent / 'third_party/zstd/LICENSE']
-    files += [Path(p) for p in (a.env_file, a.icon) if p]
+    files += [Path(p) for p in (a.env_file, a.icon, getattr(a, 'licenses', None)) if p]
     for p in files:
         if not p.is_file(): raise SystemExit(f'no input file at {p}')
     return mods, msls, pso, tables, pairs, fonts, files
@@ -183,6 +185,7 @@ def pack(a):
         a = argparse.Namespace(**vars(a))
         for name in ('out', 'host', 'patched', 'romfs', 'msl', 'tables', 'font', 'aoc', 'pso', 'pso_pairs', 'env_file', 'icon'):
             if getattr(a, name): setattr(a, name, str(Path(getattr(a, name)).resolve()))
+        if getattr(a, 'licenses', None): a.licenses = str(Path(a.licenses).resolve())
         mods, msls, pso, tables, pairs, fonts, files = selected_inputs(a)
         clang = Path(run(['xcrun', '--find', 'clang']).strip()).resolve()
         sdk = Path(run(['xcrun', '--sdk', 'macosx', '--show-sdk-path']).strip()).resolve()
@@ -229,6 +232,7 @@ def pack(a):
             shutil.copy2(p, notices / p.name)
         shutil.copy2(HERE.parent / 'third_party/zstd/LICENSE', notices / 'LICENSE-ZSTD.txt')
     if a.env_file: shutil.copyfile(a.env_file, dm / 'env.txt')
+    if getattr(a, 'licenses', None): shutil.copyfile(a.licenses, res / 'LICENSES.txt')
     sync_strings = HERE.parent / 'ios/Sources/zh-Hans.lproj/SaveSync.strings'
     if sync_strings.is_file():
         (res / 'zh-Hans.lproj').mkdir(exist_ok=True)
@@ -280,6 +284,9 @@ def parse(argv):
     ap.add_argument('--env-file', help='environment switches baked in (Resources/dm/env.txt)')
     ap.add_argument('--title-id', required=True); ap.add_argument('--name', required=True)
     ap.add_argument('--version'); ap.add_argument('--bundle-id'); ap.add_argument('--category'); ap.add_argument('--lang'); ap.add_argument('--marker', help='the profile\'s romfs_marker')
+    ap.add_argument('--build-version', help='app build for CFBundleVersion, separate from the game version')
+    ap.add_argument('--smooth-default', action='store_true', help='default to smooth presentation when supported')
+    ap.add_argument('--licenses', help='include the combined licenses in Resources')
     ap.add_argument('--icon', help='the game icon (icon.jpg from the control data)')
     ap.add_argument('--sign', default='-', help='codesign identity (default: - = ad-hoc)')
     ap.add_argument('--cloud-save-setup', action='store_true', help='offer the shared iCloud save folder on first launch')

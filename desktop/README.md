@@ -1,16 +1,31 @@
-# AnimalDuo Builder 1.4
+# AnimalDuo Builder 1.4.1
 
-[Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-Windows-x64-Preview.zip) · [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-macOS-arm64.zip) · [SHA-256](SHA256SUMS) · [Release notes](../RELEASES/1.4.md)
+[Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.1/AnimalDuo-Builder-1.4.1-macOS-arm64.zip) · [Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.1/AnimalDuo-Builder-1.4.1-Windows-x64-Preview.zip) · [SHA-256](SHA256SUMS) · [Release notes](../RELEASES/1.4.1.md)
 
-[Windows 中文说明](Windows/README.txt) · [Mac 中文说明](Mac/README.txt)
+[Mac 中文说明](Mac/README.txt) · [Windows 中文说明](Windows/README.txt)
 
-Build a private, unsigned IPA on your computer. The desktop builder targets AnimalDuo **3.0.85** for **iOS 26 / iPadOS 26** and later. Both the desktop builder and the [application source](../README.en.md) are part of [AnimalDuo 1.4](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4).
+Build a private **AnimalDuo 3.0.85** app locally. The Mac client offers native Apple Silicon output for **macOS 27+** and an unsigned IPA for **iOS 26 / iPadOS 26** or later. The Windows preview builds mobile IPAs only.
 
-| Choose local files | Building an IPA |
+| Choose local files | Building a native Mac app |
 | --- | --- |
 | ![Start screen of the macOS builder](images/builder.png) | ![macOS progress preview using sample folder names](images/progress.png) |
 
 Both screenshots show the macOS interface. The progress screen uses example values. The Windows and Mac clients draw the same original island illustration.
+
+## Choosing a target on Mac
+
+- Choose **Mac 原生应用** on macOS 27 or later with the macOS 27 SDK. Use the same local inputs as for iOS. **检查环境** tests the compiler, Metal and local signing on the chosen output volume. Select **生成 Mac 应用** to compile the native host and the Mac shader libraries. The builder verifies the app before publishing it under a new name. You can launch it with **打开游戏** or directly in Finder.
+- The Mac app uses the existing save directory at `~/Library/Application Support/nxnative/01006F8002326000/save`. Back up first. Run only one copy of the game at a time. The app includes your personal inputs and is ad hoc signed for local use. Keep it private.
+- Choose **iPhone / iPad** for the existing unsigned IPA. The Windows builder stays IPA-only. The command line still defaults to an IPA. Pass `--target mac-app` to `verify-tool`, `check` or `convert` for native output.
+
+### Rebuilding the Mac tool from source
+
+Users of the prebuilt 1.4.1 tool can skip this step. From `desktop`, rebuild the Mac client using the [pinned 1.4 Mac archive](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4/AnimalDuo-Builder-1.4-macOS-arm64.zip) for the shared runtime. The build script verifies the base checksum, adds only the required Mac sources and compiles a new Swift front end. No game files are needed to package or test the builder.
+
+```sh
+python3.14 Mac/build.py /path/to/AnimalDuo-Builder-1.4-macOS-arm64.zip build/native
+python3.14 -m unittest discover -s tests -p 'test_mac_target.py'
+```
 
 ## Before you start
 
@@ -21,10 +36,10 @@ Both screenshots show the macOS interface. The progress screen uses example valu
 ## Build on your computer
 
 1. Compare the download's SHA-256 against [the two pinned digests](SHA256SUMS). Use `Get-FileHash` in PowerShell or `shasum -a 256` in Terminal.
-2. Launch the builder and run **检查环境**. Put your base game, matching **3.0.3** update (`v2228224`) and optional DLC in one folder. Use standard NSP or XCI inputs. Extract ordinary archives first.
-3. Choose the folder and your own local key file. Choose a writable destination with **at least 32 GiB free**. On Windows, use a short local path on NTFS or exFAT. Keep the computer awake.
-4. Select **生成完整 IPA**. After verification, **打开文件夹** reveals the output. The complete IPA is roughly 11 GB and contains your private content. Keep it off GitHub, including in bug reports.
-5. Back up your existing save. Sign and install the IPA separately with a tool that supports large files. A completed standalone installation can run offline.
+2. Put your base game, matching **3.0.3** update (`v2228224`) and optional DLC in one folder. Use standard NSP or XCI inputs. Extract ordinary archives first.
+3. Launch the builder. Choose your target on Mac, select the input folder and your local key file, then choose a destination with **at least 32 GiB free**. Prefer APFS on Mac. On Windows, use a short local path on NTFS or exFAT.
+4. Run **检查环境**. Choose **生成 Mac 应用** or **生成完整 IPA** and keep the computer awake. Existing outputs are preserved with numbered filenames.
+5. Back up the existing save before launching the native app or installing the IPA. Sign the IPA separately with a tool that supports large files. Both outputs contain your private content. Keep them off GitHub, including in bug reports.
 
 ## Source and verification
 
@@ -50,7 +65,7 @@ iconutil -c icns temp/Helper.iconset -o build/Helper.icns
 On Windows, run the archive test from PowerShell 7. It checks the pinned archive, its file manifest, the blank host, Python modules, native .NET components, SPIRV-Cross and the main window. It needs no game files or Metal SDK. It opens and closes only its own temporary copy.
 
 ```powershell
-./tests/windows_smoke.ps1 -Archive C:\Downloads\AnimalDuo-Builder-1.4-Windows-x64-Preview.zip
+./tests/windows_smoke.ps1 -Archive C:\Downloads\AnimalDuo-Builder-1.4.1-Windows-x64-Preview.zip
 ```
 
 For the Apple-only host build, start with the supplied engine source, `make_host.py` and `src` in a separate working directory. See [component notices](NOTICES.txt) for layout, licenses and dependencies. Keep the desktop release downloads, unpacked engine and generated files out of Git.

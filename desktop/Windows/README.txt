@@ -1,4 +1,6 @@
-AnimalDuo 转译助手 1.4  ·  Windows x64 预览版
+AnimalDuo 转译助手 1.4.1  ·  Windows x64 预览版
+
+Windows 版仅生成 IPA。生成 Mac 原生应用需要使用 Mac 版转译助手。
 
 这个工具为 AnimalDuo 3.0.85 生成适用于 iPhone 和 iPad 的完整未签名 IPA。目标系统从 iOS 26 或 iPadOS 26 起。请只使用自己有权使用的本机文件。
 

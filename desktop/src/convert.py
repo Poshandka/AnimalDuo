@@ -89,13 +89,13 @@ def test_metal(job,win):
             ensure(check.returncode==0,('Windows Metal 工具' if win else 'Xcode Metal 组件')+'未能编译 '+sdk+' 测试程序，请确认组件版本和安装路径。')
         ensure(lib.is_file() and lib.read_bytes()[:4]==b'MTLB','Metal 工具输出不完整。')
 
-def unpack(job,win):
+def unpack(job,win,*,mac=False):
     engine=HERE/'engine.zip'
     blank=HERE/'blank-host.zip'
     hashes=json.loads((HERE/'packages.json').read_text(encoding='utf-8'))
-    for p in [engine,blank]:
+    for p in ([engine] if mac else [engine,blank]):
         ensure(p.is_file() and sha(p)==hashes[p.name],'工具包不完整，请重新解压。')
-    host.template(blank)
+    if not mac:host.template(blank)
     with zipfile.ZipFile(engine) as z:
         for e in z.infolist():
             ensure(e.filename.startswith('AnimalDuo/') and '..' not in e.filename.split('/') and '\\' not in e.filename and ':' not in e.filename and not stat.S_ISLNK(e.external_attr>>16),'工具组件路径错误。')
@@ -108,6 +108,9 @@ def unpack(job,win):
         setup(repo)
     else:
         (repo/'dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate').chmod(0o755)
+    if mac:
+        import mac_app
+        mac_app.install_sources(repo,HERE,hashes)
     return repo,blank
 
 def validate_inputs(folder,output,key):
@@ -132,10 +135,17 @@ def validate_inputs(folder,output,key):
 def start():
     p=argparse.ArgumentParser()
     p.add_argument('action',choices=['check','convert','verify-tool'])
+    p.add_argument('--target',choices=['ios','mac-app'],default='ios',
+                   help='ios builds an unsigned IPA. mac-app builds an Apple Silicon app on macOS.')
     p.add_argument('--input',type=Path)
     p.add_argument('--keys',type=Path)
     p.add_argument('--output',type=Path,required=True)
     a=p.parse_args()
+    mac=a.target=='mac-app'
+    if mac:
+        ensure(sys.platform=='darwin','Mac 原生应用需要在 Apple 芯片 Mac 上生成。')
+        import mac_app
+        mac_app.check_environment()
     win=sys.platform=='win32'
     if win:
         ensure((HERE/'reader/nx_extract.exe').is_file() and (HERE/'reader/LibHac.dll').is_file() and 'sitecustomize' in sys.modules,'工具组件缺失，请将整个压缩包解压后再打开。')
@@ -147,7 +157,7 @@ def start():
         folder=a.input.resolve()
         key=(a.keys or folder/'prod.keys').resolve()
         validate_inputs(folder,out,key)
-    emit('check')
+    emit('check',message='检查 Mac 编译工具和签名环境' if mac else '检查依赖和应用模板')
     before=time.monotonic()
     with tempfile.TemporaryDirectory(dir=out,prefix='.animalduo-') as name:
         job=Path(name)
@@ -155,7 +165,8 @@ def start():
         os.chdir(HERE)
         tools(win)
         test_metal(job,win)
-        repo,blank=unpack(job,win)
+        repo,blank=unpack(job,win,mac=mac)
+        if mac:mac_app.probe(job)
         if win:
             pre=subprocess.run([HERE/'reader/nx_extract.exe'],cwd=job,capture_output=True,timeout=40)
             ensure(b'usage: nx_extract' in pre.stderr+pre.stdout,'本机读取组件无法启动，请检查解压包与内置运行时。')
@@ -163,15 +174,22 @@ def start():
             check=subprocess.run(['dotnet',dll,'--source-sha'],cwd=job,capture_output=True,text=True,errors='replace',timeout=40)
             ensure(check.returncode==0 and check.stdout.strip()=='f21af1efa737a270','无法加载 .NET 图形转译组件，请检查 .NET 10。')
         if a.action=='verify-tool':
-            emit('checked',message='模板和构建环境检查通过。')
+            emit('checked',message='Mac 编译、Metal 和本机签名检查通过。' if mac else '模板和构建环境检查通过。')
             return
         _,family,_=stages.selection(stages.driver(repo),folder,key)
         emit('checked',dlc=len(family['dlc']),message='环境检查通过，已识别本体、3.0.3 更新和 '+str(len(family['dlc']))+' 个 DLC。')
         if a.action=='check':return
-        stages.run(repo,job,folder,key)
-        temporary,details=pack.build_ipa(repo,job,blank,os.environ.get('ANIMALDUO_FONT'))
-        target=pack.publish(temporary,out)
-    emit('done',file=str(target),size=details['ipa_bytes'],elapsed=round(time.monotonic()-before,1))
+        facts=stages.run(repo,job,folder,key,mac=mac)
+        font=os.environ.get('ANIMALDUO_FONT')
+        if mac:
+            executable=mac_app.build_host(repo,job)
+            temporary,size=mac_app.assemble(repo,job,executable,facts,font)
+            target=pack.publish(temporary,out,mac_app.NAME)
+        else:
+            temporary,details=pack.build_ipa(repo,job,blank,font)
+            size=details['ipa_bytes']
+            target=pack.publish(temporary,out)
+    emit('done',file=str(target),target=a.target,size=size,elapsed=round(time.monotonic()-before,1))
 
 def fail(error):
     if isinstance(error,InputError):msg=str(error)
