@@ -15,8 +15,17 @@ from stages import ensure,InputError,emit
 def sha(p):
     with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 
+def mac_bundle():
+    return sys.platform == 'darwin' and HERE.name == 'tools' and HERE.parent.name == 'Resources'
+
+
 def tools(win):
-    if win:
+    bundled = mac_bundle()
+    if bundled:
+        import mac_runtime
+        mac_runtime.activate(HERE)
+        extra=[]
+    elif win:
         runtime=HERE/'dotnet'
         if (runtime/'dotnet.exe').is_file():
             os.environ.update(DOTNET_ROOT=str(runtime),DOTNET_ROOT_X64=str(runtime),DOTNET_MULTILEVEL_LOOKUP='0')
@@ -35,11 +44,14 @@ def tools(win):
     else:
         extra=[Path(path) for path in ['/opt/homebrew/bin','/usr/local/bin','/usr/local/share/dotnet','/usr/bin','/bin','/usr/sbin','/sbin']]
         extra.insert(0,Path(sys.executable).parent)
-    os.environ['PATH']=os.pathsep.join([*map(str,extra),os.environ.get('PATH','')])
+    if extra:
+        os.environ['PATH']=os.pathsep.join([*map(str,extra),os.environ.get('PATH','')])
     missing=[]
     if not shutil.which('spirv-cross'):missing.append('SPIRV-Cross（Vulkan SDK）' if win else 'spirv-cross')
     dot=shutil.which('dotnet')
-    if not dot:missing.append('.NET 10 Desktop Runtime' if win else '.NET 10 SDK')
+    if bundled:
+        ensure(dot is not None, '未找到内置 .NET 运行时。')
+    elif not dot:missing.append('.NET 10 Desktop Runtime' if win else '.NET 10 SDK')
     else:
         rt=subprocess.run([dot,'--list-runtimes' if win else '--list-sdks'],capture_output=True,text=True,errors='replace',timeout=25)
         if not re.search(r'(?m)^'+(r'Microsoft\.NETCore\.App ' if win else '')+r'10\.',rt.stdout):
@@ -59,12 +71,14 @@ def tools(win):
     except ImportError:
         try:__import__('backports.zstd')
         except ImportError:missing.append('backports.zstd')
+    if bundled and missing:
+        raise InputError('无法加载内置组件 '+ '、'.join(missing)+'，请重新解压整个助手。')
     ensure(not missing,'请先安装或检查 '+'、'.join(missing)+'，然后重新检测。')
     check=subprocess.run(['spirv-cross','--revision'],capture_output=True,timeout=15)
     ensure(check.returncode==0,'无法启动 SPIRV-Cross。')
-    pack.fonts(os.environ.get('ANIMALDUO_FONT'))
+    if not bundled:pack.fonts(os.environ.get('ANIMALDUO_FONT'))
 
-def test_metal(job,win):
+def test_metal(job,win,*,mac=False):
     # Minimal original empty compute shader. Exercise the real translator before importing anything.
     import struct
     words=[0x07230203,0x00010000,0,5,0,
@@ -75,7 +89,11 @@ def test_metal(job,win):
     ensure(cross.returncode==0 and (job/'cross.metal').is_file() and b'kernel' in (job/'cross.metal').read_bytes(),'SPIRV-Cross 未能转换测试程序。')
     src=job/'probe.metal'
     src.write_text('#include <metal_stdlib>\nusing namespace metal;\nkernel void checkKernel(device uint* dst [[buffer(0)]], uint id [[thread_position_in_grid]]){dst[id]=id;}\n',encoding='ascii')
-    for sdk in ('iphoneos','macosx'):
+    targets=('iphoneos','macosx')
+    if mac_bundle():
+        from mac_setup import metal_targets
+        targets=metal_targets(mac)
+    for sdk in targets:
         if sdk=='macosx':src=job/'cross.metal'
         air=job/(sdk+'.air');lib=job/(sdk+'.metallib')
         args=['-c','-O1','-fpreserve-invariance']
@@ -85,9 +103,18 @@ def test_metal(job,win):
                 from windows_metal import compiler_args
                 cmd=compiler_args(sdk,tool,flags,os.environ['ANIMALDUO_METAL_BIN'])
             else:cmd=['xcrun','--sdk',sdk,tool]+flags
+            if mac_bundle():
+                from mac_setup import probe
+                probe(*cmd,issue='metalBuild',timeout=60,
+                      message='Metal 试编译失败。请检查 Xcode 的「设置 → 组件」或重新安装 Metal 工具链。')
+                continue
             check=subprocess.run(cmd,cwd=job,capture_output=True,timeout=60)
             ensure(check.returncode==0,('Windows Metal 工具' if win else 'Xcode Metal 组件')+'未能编译 '+sdk+' 测试程序，请确认组件版本和安装路径。')
-        ensure(lib.is_file() and lib.read_bytes()[:4]==b'MTLB','Metal 工具输出不完整。')
+        if not lib.is_file() or lib.read_bytes()[:4]!=b'MTLB':
+            if mac_bundle():
+                from mac_setup import SetupError
+                raise SetupError('metalBuild','Metal 输出不完整，请在 Xcode 中检查 Metal 工具链。')
+            raise InputError('Metal 工具输出不完整。')
 
 def unpack(job,win,*,mac=False):
     engine=HERE/'engine.zip'
@@ -145,7 +172,7 @@ def start():
     if mac:
         ensure(sys.platform=='darwin','Mac 原生应用需要在 Apple 芯片 Mac 上生成。')
         import mac_app
-        mac_app.check_environment()
+        if not mac_bundle():mac_app.check_environment()
     win=sys.platform=='win32'
     if win:
         ensure((HERE/'reader/nx_extract.exe').is_file() and (HERE/'reader/LibHac.dll').is_file() and 'sitecustomize' in sys.modules,'工具组件缺失，请将整个压缩包解压后再打开。')
@@ -163,23 +190,38 @@ def start():
         job=Path(name)
         stages.prepare_environment(job)
         os.chdir(HERE)
+        if mac_bundle():
+            import mac_setup
+            mac_setup.platform_tools(mac)
         tools(win)
-        test_metal(job,win)
+        test_metal(job,win,mac=mac)
+        if mac_bundle():
+            emit('dependency',component='metal',detail='已通过 Mac 试编译' if mac else '已通过 Mac 和 iOS 试编译')
+            mac_setup.check_font()
         repo,blank=unpack(job,win,mac=mac)
-        if mac:mac_app.probe(job)
-        if win:
-            pre=subprocess.run([HERE/'reader/nx_extract.exe'],cwd=job,capture_output=True,timeout=40)
+        if mac:
+            try:mac_app.probe(job)
+            except (InputError,subprocess.TimeoutExpired) as exc:
+                if not mac_bundle():raise
+                raise mac_setup.SetupError('sign','编译或本机签名验证失败。请检查 Xcode 和输出盘权限，建议使用 APFS。') from exc
+        reader = HERE / 'runtime/reader/nx_extract' if mac_bundle() else None
+        if win or reader is not None:
+            executable = HERE / 'reader/nx_extract.exe' if win else reader
+            pre=subprocess.run([executable],cwd=job,capture_output=True,timeout=40)
             ensure(b'usage: nx_extract' in pre.stderr+pre.stdout,'本机读取组件无法启动，请检查解压包与内置运行时。')
             dll=repo/'dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate.dll'
             check=subprocess.run(['dotnet',dll,'--source-sha'],cwd=job,capture_output=True,text=True,errors='replace',timeout=40)
             ensure(check.returncode==0 and check.stdout.strip()=='f21af1efa737a270','无法加载 .NET 图形转译组件，请检查 .NET 10。')
         if a.action=='verify-tool':
+            if reader is not None:
+                emit('checked',message='内置组件、Xcode 和 Metal 检查通过。' if not mac else '内置组件、Metal、Mac 编译和本机签名检查通过。')
+                return
             emit('checked',message='Mac 编译、Metal 和本机签名检查通过。' if mac else '模板和构建环境检查通过。')
             return
         _,family,_=stages.selection(stages.driver(repo),folder,key)
         emit('checked',dlc=len(family['dlc']),message='环境检查通过，已识别本体、3.0.3 更新和 '+str(len(family['dlc']))+' 个 DLC。')
         if a.action=='check':return
-        facts=stages.run(repo,job,folder,key,mac=mac)
+        facts=stages.run(repo,job,folder,key,mac=mac,reader=reader)
         font=os.environ.get('ANIMALDUO_FONT')
         if mac:
             executable=mac_app.build_host(repo,job)
@@ -203,7 +245,8 @@ def fail(error):
         elif 'patch_nso' in text:msg='程序模块转译失败，请检查 3.0.3 版本和程序依赖。'
         else:msg='未完成读取或转换，请核对本体、更新和用户提供的文件。'
     else:msg='转换未完成，原文件已保留。错误类型为 '+type(error).__name__+'。'
-    emit('failed',message=msg)
+    issue=getattr(error,'issue',None)
+    emit('failed',message=msg,**({'issue':issue} if issue else {}))
 
 if __name__=='__main__':
     try:start()

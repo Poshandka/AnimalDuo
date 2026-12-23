@@ -1,6 +1,6 @@
 # AnimalDuo
 
-**AnimalDuo 1.4.2** fixes an intermittent room-loading stall and reduces temporary memory use during scene changes. Application build **3.0.86** supports game version **3.0.3**. [Release notes](RELEASES/1.4.2.md)
+**AnimalDuo 1.4.3** adds drag-and-drop DMG installation, guided setup, bundled tools and signed in-app updates to the Mac builder. The game remains at application build **3.0.86** for game version **3.0.3**. [Release notes](RELEASES/1.4.3.md)
 
 [简体中文](README.md) · English · [English source guide](PUBLIC-SOURCE.md)
 
@@ -10,18 +10,23 @@ Use the **local portrait companion** on iPad or an expanded Duo display, or keep
 
 The project builds on **nxnative**, using the native-execution approach originating in **d2r-mobile**, and integrates the **Eden Duo** Animal Crossing companion module. Adapted game code runs natively on Apple silicon, with graphics calls translated to Metal.
 
-## Desktop Builder 1.4.2
+## Desktop Builder
 
-> **Back up your save and rebuild the complete Mac app or IPA with Builder 1.4.2.** The new runtime requires matching shader libraries. Updating the builder alone leaves previously generated apps unchanged.
+> This release updates the Mac builder only. Apps and IPAs built with 1.4.2 require no rebuild.
 
 | Download | Output | Requirements |
 | --- | --- | --- |
-| [Apple Silicon Mac](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.2/AnimalDuo-Builder-1.4.2-macOS-arm64.zip) | Native Mac `.app` or unsigned mobile `.ipa` | Builder UI on macOS 14+. Native game on macOS 27+. Building the Mac app also requires the macOS 27 SDK, Metal and [build dependencies](desktop/README.md). |
-| [Windows x64 preview](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.2/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip) | Unsigned mobile `.ipa` | Windows 10/11 x64 and [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). Full conversion on Windows remains experimental. |
+| [Apple Silicon Mac 1.4.3 (DMG)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) | Native Mac `.app` or unsigned mobile `.ipa` | Builder UI on macOS 14+. Native game on macOS 27+. Building the Mac app also requires the macOS 27 SDK, Metal and [build dependencies](desktop/README.md). |
+| [Windows x64 preview 1.4.2 (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip) | Unsigned mobile `.ipa` | Windows 10/11 x64 and [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). Full conversion on Windows remains experimental. |
 
-Use your own authorized base game, matching 3.0.3 update and local keys. Reserve at least **32 GiB** and back up your save. Select a target on Mac, choose the input folder and run the environment check. Launch a completed Mac app directly in Finder. Sign the IPA separately for iOS 26 or iPadOS 26 and later.
+1. Open the DMG (about 60.5 MB) and drag **AnimalDuo 转译助手** to **Applications**. Eject the disk image and launch the installed copy. The builder takes about 155 MB and includes Python and the .NET runtime.
+2. Open **安装向导** to check Xcode, platform SDKs, Metal and fonts. Follow the prompts for any missing tools.
+3. Drop a folder with your authorized base game, matching 3.0.3 update and optional DLC. Open **文件设置** to override the detected local key file or destination. Reserve **32 GiB** for output.
+4. The builder starts with **iPhone / iPad** selected. Choose the native Mac target if needed, then check the environment and build. Sign the IPA separately for iOS 26 or iPadOS 26 and later.
 
-Downloads exclude game resources, keys and saves. Keep generated apps and IPAs private. [Setup](desktop/README.md) · [Checksums](desktop/SHA256SUMS)
+**Future updates.** Click the version badge or press **⌘U**. Confirm **下载并更新** to download the newer ZIP and its matching `.zip.sig`, verify the archive, replace the builder and reopen it. Updates require a writable local folder. If the system Applications folder requires administrator access, use `~/Applications`. The updater stops on verification failure and attempts to restore the previous version if launch fails. The Mac apps are ad hoc signed and have no Apple notarization.
+
+Keep games, keys and saves outside the builder bundle. Public downloads exclude these files. Keep generated apps and IPAs private. [Setup](desktop/README.md) · [Checksums](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/SHA256SUMS)
 
 | Select local files | Example progress |
 | --- | --- |
@@ -29,7 +34,7 @@ Downloads exclude game resources, keys and saves. Keep generated apps and IPAs p
 
 ---
 
-**New in 1.4.2**
+**Game build 3.0.86, introduced in 1.4.2**
 
 - Fixed a race that could leave room loading waiting for an optional texture request that had already finished.
 - Reduced peak texture upload memory, shrank reusable buffers after bursts and sped up memory pool retirement.
@@ -116,7 +121,7 @@ See the [Animal Crossing profile note](dm/games/01006F8002326000/README.md) for 
 
 **Use an iPhone as the companion**
 
-1. Run a compatible game host on Mac or iPad and enter the island. The 1.4.2 source includes the host. The existing local 3.0.81 Mac host is also compatible.
+1. Run a compatible game host on Mac or iPad and enter the island. The current source includes the host. The existing local 3.0.81 Mac host is also compatible.
 2. On Mac, choose **Phone companion → Pair phone…**. On iPad, enable **iPhone companion for iPad** and generate a code.
 3. On the phone, open **Companion mode** in startup settings, select the game device and enter its six-digit code. Allow Local Network access on both devices.
 4. Keep the host game running. iPad sharing pauses in the background and reconnects on return; its local companion returns when the phone disconnects.
@@ -127,9 +132,9 @@ The host executes inventory changes and saves progress. Remote DIY provides reci
 
 **Get the source and build**
 
-[Download 1.4.2 source](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.2/AnimalDuo-1.4.2-source.zip) · [All downloads and checksums](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.2) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/Poshandka/AnimalDuo)
+[Download 1.4.3 source](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-1.4.3-source.zip) · [All downloads and checksums](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.3) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/Poshandka/AnimalDuo)
 
-Use the `v1.4.2` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
+Use the `v1.4.3` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
 
 **The source archive contains the host and desktop clients. Build your Mac app or mobile IPA locally.**
 

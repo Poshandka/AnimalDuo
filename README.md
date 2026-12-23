@@ -4,30 +4,37 @@
 
 AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开源项目，将实时地图、背包、DIY、岛民管理和存档工具整合到触控界面。
 
-**AnimalDuo 1.4.2** 修复了反复进出房屋时偶尔卡在加载画面的问题，减少场景切换时的临时内存占用，并加快内存回收。应用构建为 **3.0.86**，适配《集合啦！动物森友会》**3.0.3**。
+**AnimalDuo 1.4.3** 为 Mac 转译助手带来 DMG 拖放安装、组件安装向导和一键更新。游戏应用仍为 **3.0.86**，适配游戏 **3.0.3**。
 
 项目基于 [nxnative](https://github.com/seedds/nxnative)，沿用源自 [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) 的原生执行方案，并集成 [Eden Duo Companions](https://github.com/igawa6/eden-duo-companions)。游戏代码经适配后在 Apple 芯片上执行，图形接口转换为 Metal。
 
-[下载 1.4.2 源码](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.2/AnimalDuo-1.4.2-source.zip) · [全部下载与校验值](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.2) · [更新说明](RELEASES/1.4.2.md) · [中文构建说明](docs/BUILD.zh-CN.md)
+## 下载转译助手
 
-## 电脑转译助手 1.4.2
-
-> **从旧版升级时，请先备份存档，再用 1.4.2 重新生成完整的 Mac 应用或 IPA。** 新程序需要配套的着色器库，仅更新转译助手不会改变已安装的游戏。
+> 本次仅更新 Mac 转译助手。用 1.4.2 生成的 Mac 应用和 IPA 无需重建。[1.4.3 更新说明](RELEASES/1.4.3.md)
 
 | 选择下载 | 可生成的文件 | 环境要求 |
 | --- | --- | --- |
-| [Apple 芯片 Mac 版](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.2/AnimalDuo-Builder-1.4.2-macOS-arm64.zip) | Mac 原生应用 `.app` 或 iPhone / iPad 未签名 `.ipa` | 助手界面需要 macOS 14+。生成和运行 Mac 游戏需要 Apple 芯片及 macOS 27+，编译另需 macOS 27 SDK、Metal 等[依赖](desktop/Mac/README.txt)。 |
-| [Windows x64 预览版](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.2/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
+| [Mac 1.4.3（DMG）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) | Mac 原生应用 `.app` 或 iPhone / iPad 未签名 `.ipa` | Apple 芯片，助手界面要求 macOS 14+。生成和运行 Mac 游戏要求 macOS 27+，编译另需对应 SDK 和 Metal 工具链。[Mac 使用说明](desktop/Mac/README.txt) |
+| [Windows x64 预览版 1.4.2（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
 
-1. 准备自己有权使用的游戏本体、3.0.3 更新和本机密钥。输出位置至少预留 **32 GiB**，切换版本前备份存档。
-2. 在 Mac 上选择目标平台，拖入游戏文件夹，点击「检查环境」。切换目标会保留已选文件。
-3. 选择「生成 Mac 应用」后，可在完成页点击「打开游戏」，以后直接在访达双击。选择「生成完整 IPA」后，需自行签名并安装到 iOS 26 或 iPadOS 26 及以上的设备。
+### 在 Mac 上开始
 
-助手和源码均不含游戏资源、存档或密钥。生成的应用和 IPA 含个人导入的内容，请勿分发。[使用说明](desktop/README.md) · [下载校验值](desktop/SHA256SUMS)
+1. 打开 DMG（约 60.5 MB），把「AnimalDuo 转译助手」拖到「应用程序」。复制完成后推出磁盘映像，从「应用程序」启动助手。安装后约占 155 MB，已内置 Python 和 .NET 运行时。
+2. 打开**安装向导**检查 Xcode、平台 SDK、Metal 和字体，按照提示补齐缺少的组件。
+3. 在同一文件夹中准备自己有权使用的本体、3.0.3 更新和可选 DLC。拖入文件夹后，助手会自动查找同目录的 `prod.keys`。在**文件设置**中可另选密钥和保存位置。输出位置至少预留 **32 GiB**。
+4. 默认选择 **iPhone / iPad**，也可切换到 **Mac 原生应用**。点击「检查环境」，再生成对应文件。IPA 需自行签名安装，Mac 版完成后可直接点击「打开游戏」。
 
-| 选择目标与文件 | Mac 着色器编译进度示例 |
+| 启动界面，默认生成 IPA | Mac 转译进度，使用示例数据 |
 | --- | --- |
-| ![Mac 转译助手选择原生应用或 IPA](desktop/images/builder.png) | ![Mac 转译助手用示例数据演示编译进度](desktop/images/progress.png) |
+| ![Mac 助手的游戏文件夹和平台选择](desktop/images/builder.png) | ![Mac 应用的编译阶段、百分比和用时](desktop/images/progress.png) |
+
+### 以后如何更新助手
+
+点击顶部版本号或按 **⌘U**。有新正式版时，选择「下载并更新」，助手会下载新版 ZIP 和配套的 `.zip.sig`，验证签名后替换自身并重新打开。下载期间可以取消。签名缺失或验证失败会停止安装，新版启动失败时会尝试恢复旧版。转译和组件安装期间不能替换助手。
+
+请从本机可写的文件夹启动助手。磁盘映像是只读的，无法在其中更新。如果「应用程序」需要管理员授权，可把助手放在个人目录的 `~/Applications`。
+
+更新助手不会改动已生成的游戏和存档。Mac 助手和生成的 Mac 应用采用本机临时签名，未经 Apple 公证。请把游戏、存档和密钥放在助手应用包外。公开下载不含这些文件，个人生成的应用和 IPA 请勿分发。[使用说明](desktop/README.md) · [下载校验值](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/SHA256SUMS)
 
 ## 主要功能
 
@@ -43,11 +50,11 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 | 备份与云存档 | 命名备份、完整恢复，用户选择共同的 iCloud 文件夹，保存后发布完整快照，支持冲突选择、重试和本机继续。 |
 | 实验性局域网 | 兼容原生移植端之间搜索、开岛、访问和返程；全员支持时可暂离等待 30／60 秒。 |
 | 画面适配 | 普通 iPhone 全屏横屏、Duo 内外屏切换、按实际比例扩展渲染；保留完整画面模式。 |
-| 小包更新 | 兼容版本可复用已安装的大资源。1.4.2 更新了着色器库，需重新生成完整应用。 |
+| 小包更新 | 兼容版本可复用已安装的大资源。从早于 3.0.86 的游戏应用升级时，需重新生成完整应用。 |
 | 性能优化 | 扩大已记录场景的着色器预热，合并重复加载，修复退休线程栈及纹理视图回收，限制副屏缓存并减少隐藏页面刷新。 |
 | 平滑与诊断 | 可选平滑显示，移动端默认关闭、过热自动停用；提供帧时间、内存、温控和手柄震动诊断。 |
 
-## 1.4.2 更新
+## 游戏应用 3.0.86 的改进（1.4.2 起）
 
 - 修复了**进屋时偶尔卡住**的问题。多个线程同时更新资源状态时，不再互相覆盖加载结果。
 - **场景切换时减少临时内存占用**，纹理集中上传结束后缩小复用缓冲区，并更快释放不用的内存池。
@@ -59,14 +66,14 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 
 ## 把手机用作 Mac／iPad 的副屏
 
-1. 在 Mac 或 iPad 上运行支持手机副屏的版本，并进入岛屿。1.4.2 源码包含主机功能，已有本地 3.0.81 Mac 主机也可连接当前手机端。
+1. 在 Mac 或 iPad 上运行支持手机副屏的版本，并进入岛屿。当前源码包含主机功能，已有本地 3.0.81 Mac 主机也可连接当前手机端。
 2. Mac 打开「手机副屏 → 配对手机…」；iPad 在设置中打开「将 iPhone 用作副屏」，允许手机连接并生成验证码。
 3. 手机连接同一局域网，在 App 启动设置打开「副屏模式」，选择游戏设备并输入六位验证码。两端需要允许本地网络访问。
 4. 主机负责执行物品操作与保存进度。iPad 共享时保持游戏在前台；断线后会重新连接，iPad 本地副屏恢复原页。
 
 远程背包支持移动、交换与整理。远程 DIY 显示配方和材料，制作在游戏主机内完成。本机六页副屏的原生使用道具菜单沿用原有适配范围。
 
-## 从旧版升级
+## 从早于 3.0.86 的游戏应用升级
 
 1. 退出游戏并备份完整存档。保留旧应用和备份，直到确认新版本能正常读取进度。
 2. 用自己的游戏 **3.0.3** 文件重新生成完整的 Mac 应用或 IPA。请勿混用旧版着色器库。详见[中文构建说明](docs/BUILD.zh-CN.md)。
@@ -110,13 +117,15 @@ git clone --depth 1 https://github.com/Poshandka/AnimalDuo.git
 cd AnimalDuo
 ```
 
-使用 `v1.4.2` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
+[下载 1.4.3 完整源码](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-1.4.3-source.zip) · [发布页及校验值](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.3)
+
+使用 `v1.4.3` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
 
 请自行准备匹配的游戏本体、3.0.3 更新、所需 DLC、字体和主机密钥，并放在源码目录之外。
 
 ## 隐私与公开内容
 
-本次发布排除个人路径、设备标识、原始设备及游戏日志、玩家存档、云存档快照、云目录书签、密钥、签名资料和本地 Git 历史。保留上游作者署名、公开技术引用及各组件许可证。源码包含逐文件 SHA-256 清单；发布不会改变账号隐私设置。
+本次发布排除个人路径、设备标识、原始设备及游戏日志、玩家存档、云存档快照、云目录书签、游戏密钥、签名私钥和本地 Git 历史。公开的更新验签公钥只用于校验发布包。保留上游作者署名、公开技术引用及各组件许可证。源码包含逐文件 SHA-256 清单；发布不会改变账号隐私设置。
 
 ---
 

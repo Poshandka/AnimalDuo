@@ -52,7 +52,9 @@ print('Verified empty host, .NET Desktop, reader, SPIRV-Cross and translator.')
     if ($LASTEXITCODE -ne 0) { throw 'Runtime or package check failed.' }
 
     $meta = (Get-Item -LiteralPath (Join-Path $app 'AnimalDuo.exe')).VersionInfo
-    $expectedVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../VERSION') -Raw).Trim()
+    # Mac and Windows builders can ship on different schedules.
+    [xml]$project = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../Windows/AnimalDuo.csproj') -Raw
+    $expectedVersion = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
     $actualVersion = "$($meta.FileMajorPart).$($meta.FileMinorPart).$($meta.FileBuildPart)"
     if ($actualVersion -ne $expectedVersion) {
         throw "Unexpected executable version $actualVersion (expected $expectedVersion)."

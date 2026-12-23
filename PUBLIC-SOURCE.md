@@ -4,9 +4,9 @@
 
 ## Scope
 
-[Desktop Builder 1.4.2](desktop/README.md) ships alongside the source. The Mac builder can create a locally signed, independent Apple Silicon app for macOS 27 or later. Both Mac and Windows builders support unsigned IPA output for iOS and iPadOS 26+. Both clients use the 1.4.2 engine and blank iOS host pinned in [desktop/src/packages.json](desktop/src/packages.json). All private inputs and generated applications stay with the user.
+[Mac Builder 1.4.3](desktop/README.md) ships alongside the source. The Windows preview stays at 1.4.2. The Mac builder can create a locally signed, independent Apple Silicon app for macOS 27 or later. Both Mac and Windows builders support unsigned IPA output for iOS and iPadOS 26+. Both clients use the 1.4.2 engine and blank iOS host pinned in [desktop/src/packages.json](desktop/src/packages.json). All private inputs and generated applications stay with the user.
 
-This is the AnimalDuo 1.4.2 source snapshot for application build 3.0.86 and game 3.0.3. It combines the complete local mobile source with the native Mac/iPad remote companion host. The base is nxnative revision b7a5cd43453722d448e07407d88a9c05ed294492; original copyright, source and component licenses are retained. The tree contains the Animal Crossing profile and owned tool-test fixtures. [Release notes](RELEASES/1.4.2.md)
+This is the AnimalDuo 1.4.3 source snapshot for application build 3.0.86 and game 3.0.3. It combines the complete local mobile source with the native Mac/iPad remote companion host. The base is nxnative revision b7a5cd43453722d448e07407d88a9c05ed294492; original copyright, source and component licenses are retained. The tree contains the Animal Crossing profile and owned tool-test fixtures. [Release notes](RELEASES/1.4.3.md)
 
 Included extensions:
 
@@ -23,9 +23,15 @@ Included extensions:
 
 The Mac native launcher does not provide the Swift resident-management UI; it can load the same edited island and generated dialogue overlay. This list does not promise feature parity across every Apple device.
 
+## AnimalDuo 1.4.3 / application build 3.0.86
+
+The Mac builder bundles a private runtime, adds guided installation of external components, defaults to mobile IPA output and supports user-confirmed updates. Manual installation uses a DMG. The in-app updater reads a separate ZIP with a detached Ed25519 signature. Both contain the same Mac builder. Only the public verification key is part of the source tree. See the [updater and signing instructions](desktop/README.md#mac-builder-updates).
+
+Existing apps built with 1.4.2 require no changes. The desktop builder and the generated app have separate version numbers.
+
 ## AnimalDuo 1.4.2 / application build 3.0.86
 
-The runtime and shader libraries now share chain `60e8164af967`. Back up the complete island and regenerate the full app or IPA. Older shader libraries cannot be mixed with this runtime.
+The runtime and shader libraries share chain `60e8164af967`. To upgrade an app older than 3.0.86, back up the complete island and regenerate the full app or IPA. Older shader libraries cannot be mixed with this runtime.
 
 The [local validation record](dm/games/01006F8002326000/README.md#room-loading-stalls-during-repeated-transitions) covers the shared loader flag fix, texture upload budget and a two-hour M4 Mac test. The run completed 266 indoor and outdoor cycles. Two brief stalls and five translator diagnostics remain under investigation.
 
@@ -35,7 +41,7 @@ The phone workspace retains original companion artwork and proportional content,
 
 Mobile startup retains the native game root beneath settings. The app preserves the save format. See the [earlier mobile checks](dm/games/01006F8002326000/README.md#regular-phone-shoulder-backport-2026-11-14) for the existing settings, orientation and shoulder-button behavior.
 
-VERSION names project release 1.4.2. APP_BUILD names application build 3.0.86. Existing local Mac 3.0.81 hosts are compatible. Full game resources and generated update payloads are external inputs. Release assets contain the source archive, desktop builders and checksums.
+VERSION names project release 1.4.3. APP_BUILD names application build 3.0.86. Existing local Mac 3.0.81 hosts are compatible. Full game resources and generated update payloads are external inputs. The 1.4.3 release contains a Mac installer DMG, the builder update ZIP and its detached signature, the source archive and SHA-256 checksums.
 
 See [SOURCE-REVIEW.json](SOURCE-REVIEW.json) for local checks. Evaluate hosted checks on the exact release commit. Physical-device Wi-Fi and cloud-provider handoff, mobile endurance and complete Duo folding tests remain open.
 

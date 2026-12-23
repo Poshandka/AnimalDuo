@@ -1,4 +1,4 @@
-AnimalDuo desktop builder 1.4.2 for application 3.0.86
+AnimalDuo desktop builders for application 3.0.86
 Local, unmodified player inputs only. Do not redistribute personal IPA files or generated game apps.
 
 The iOS host incorporates GPL-3.0-or-later components. Their licenses, source and upstream notices are retained under tools/engine.zip (AnimalDuo/LICENSE, LICENSES.txt, dm/third_party and dm/games). This archive also carries the engine source, Swift UI, original tools, profile and compiler chain. Sources for the desktop front ends and the resource-free iOS host recipe are in sources/. The open-source companion labels are supplied as text in companion-labels.json instead of the upstream project’s serialized localization containers. This package excludes game artwork, binaries, private templates, game shader libraries and player data.
@@ -9,3 +9,6 @@ Windows distribution includes the Python embeddable distribution and the capston
 
 
 Desktop artwork in 1.4 is an original vector scene. Its paths, controls and icon generation code are included in sources/Island, sources/Windows and sources/Mac. To rebuild the desktop clients, place the sources next to Island/theme.json and regenerate that file with node Island/theme.mjs. Compile Mac/Main.swift with Island/Sketch.swift. The Windows project uses Island/Helper.ico. These changes affect the desktop builders only.
+
+AnimalDuo Mac builder 1.4.3
+The Mac package ships an isolated arm64 runtime under tools/runtime. It includes CPython 3.14.10 from python-build-standalone (20261110), the capstone 5.0.9, lz4 4.4.5 and fonttools 4.67.0 wheels, the Microsoft.NETCore.App 10.0.16 runtime, the project reader with LibHac 0.19.0, SPIRV-Cross vulkan-sdk-1.4.363.0 and zstd 1.5.7. The desktop application uses only the arm64 slices of the wheel binaries. Python and wheel notices are in lib/python3.14/LICENSE.txt and the adjacent site-packages/*.dist-info folders within the runtime. See dotnet/LICENSE.txt and dotnet/ThirdPartyNotices.txt for .NET, and licenses/ for LibHac, SPIRV-Cross and zstd. The maintainer build recipe and upstream archive checksums are in sources/Mac/runtime.py. Xcode, Metal tools and Apple SDKs are supplied separately by Apple.

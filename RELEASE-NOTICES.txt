@@ -7,3 +7,5 @@ AnimalDuo 1.4, 2026-11-14. The local 3.0.77-3.0.85 changes add the native Mac/iP
 AnimalDuo 1.4.1. The Mac desktop builder adds a native Apple Silicon target, local toolchain and signing checks, shader progress and standalone app validation. The Mac packager accepts explicit build metadata, defaults and license inputs. The Windows preview continues to target mobile IPA output. The application build remains 3.0.85. The engine, empty mobile host and original component notices are retained.
 
 AnimalDuo 1.4.2. Application 3.0.86 rebuilds the offline shader libraries, corrects sampled texture and encoder types, bounds upload staging and accelerates memory pool retirement. The desktop tools require a matching empty iOS host.
+
+AnimalDuo 1.4.3. Mac builder build 23 adds DMG installation, bundled tools, setup guidance, a simplified interface and opt-in signed updates. The game host remains at 3.0.86. The Windows preview remains at 1.4.2. The Mac update verification key is public. The private signing key stays outside the source and distribution. See desktop/NOTICES.txt for bundled runtime notices.

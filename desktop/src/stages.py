@@ -103,7 +103,7 @@ def prepare_environment(work):
     tempfile.tempdir=str(temp)
     return dict(os.environ)
 
-def run(repo,work,folder,key,*,mac=False):
+def run(repo,work,folder,key,*,mac=False,reader=None):
     start=time.monotonic()
     env=prepare_environment(work)
     for name in ['dm/tools','dm/games']:
@@ -120,7 +120,11 @@ def run(repo,work,folder,key,*,mac=False):
     ex.mkdir(exist_ok=True)
     a.PROG.plan(5+int(bool(family['dlc'])))
     a.PROG.stage('build nx_extract')
-    if os.name=='nt':
+    if reader is not None:
+        ensure(reader.is_file() and not reader.is_symlink() and os.access(reader,os.X_OK),
+               '内置读取组件无法启动，请重新解压转译助手。')
+        nx=reader
+    elif os.name=='nt':
         nx=Path(__file__).resolve().parent/'reader/nx_extract.exe'
         ensure(nx.is_file(),'缺少 Windows 输入组件，请完整解压工具包。')
     else:

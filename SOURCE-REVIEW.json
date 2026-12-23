@@ -1,17 +1,19 @@
 {
-  "project_version": "1.4.2",
+  "project_version": "1.4.3",
   "application_build": "3.0.86",
   "game_version": "3.0.3",
-  "source_baseline_commit": "10a9c8b7b742b9e9a927a5e376644b905c16df1d",
-  "source_scope": "AnimalDuo runtime, loader fix, rendering and performance changes, both desktop builders, packaging scripts, tests and bilingual documentation.",
+  "source_baseline_commit": "8281eaaa37602b5bb61448b4f8a36aae6aab1fc1",
+  "source_scope": "Mac builder tools, DMG installation, setup assistant, signed update support, desktop interface, release documentation and tests. Game host and Windows preview unchanged.",
   "source_only_distribution": false,
   "privacy_audit": {
-    "allowlisted_files": 1533,
+    "allowlisted_files": 1550,
     "private_paths_credentials_or_device_identifiers_found": 0,
-    "new_or_changed_binary_files": 0,
-    "unchanged_public_binary_files": 79,
+    "new_or_changed_binary_files": 2,
+    "unchanged_public_binary_files": 77,
     "unreviewed_new_literal_uuid_values": 0,
     "game_resources_saves_keys_pairing_bookmarks_signing_raw_logs_or_local_history_included": false,
+    "public_update_verification_key": "desktop/Mac/UpdateKey.pub",
+    "update_signing_private_key_included": false,
     "original_licenses_and_component_notices": "Retained. Local changes recorded in RELEASE-NOTICES.txt",
     "reviewed_desktop_previews": [
       "desktop/images/builder.png",
@@ -19,36 +21,25 @@
     ]
   },
   "release_preparation_checks": {
-    "desktop_builder_version": "1.4.2",
+    "mac_builder_version": "1.4.3",
+    "mac_builder_build": "23",
+    "windows_preview_version": "1.4.2",
+    "windows_preview_sha256": "40dc4a65959bc123480b706a9d345a273d9afc1499c49290f244e4201c74e247",
+    "mac_installer_dmg_sha256": "5058f607923d5173916af8a8aa48712c9f98bc5daabc12300a324a2d6d4c306c",
+    "mac_dmg_content_check": "PASS. Mounted read-only, copied and ejected. All 1251 app files and executable flags match the updater ZIP. Finder layout, Applications shortcut, code signature and both target preflights verified.",
+    "builder_sha256": "7bb4519ffa78ec7dc1075aa86afe641ba26d4b57ee094fc23ebf28bb10f83076",
+    "detached_signature_sha256": "167959881cb1e927d35d73d375e063235a8971bbc1dd50a0b0ed1d7b8c4e4c81",
     "mac_builder_signature_and_both_target_checks": "PASS",
-    "shader_build": {
-      "chain": "60e8164af967",
-      "mac_shaders": 9766,
-      "ios_shaders": 9766,
-      "metal_compiler_warnings": 0,
-      "translator_diagnostics": 5
-    },
-    "mac_endurance": {
-      "target": "Apple M4, macOS 27.3, 960x540, offline, no audio output, smoothing off",
-      "active_seconds": 7210.48,
-      "room_round_trips": 266,
-      "loading_timeouts": 0,
-      "unexpected_exits": 0,
-      "peak_mib": 2048.3,
-      "displayed_fps": 29.9983,
-      "intervals_over_100_ms": 4,
-      "save_copy_relaunch": "pass"
-    },
-    "ios_blank_host": "Verified the empty host and all nine module slots using a private test copy.",
-    "windows_preview": "Cross-built and verified all 996 files against the package manifest. Windows execution is a separate test.",
-    "python_tests": {
-      "run": 454,
-      "passed": 441,
-      "skipped": 13
-    },
-    "documentation_tests": {
-      "run": 4,
-      "passed": 4
+    "verified_release_zip_and_signature": true,
+    "update_tests": "Local download fixture with a real signed ZIP, actual application exchange and launch, simulated failure and rollback.",
+    "desktop_python_tests": 34,
+    "documentation_tests": 4,
+    "update_policy_assertions": 38,
+    "static_shader_comparison": {
+      "baseline": "v1.4.2",
+      "status": "PASS",
+      "shaders_checked": 9766,
+      "newly_failing": 0
     },
     "ruff_and_pyright": {
       "existing_findings": 379,
@@ -56,14 +47,11 @@
       "obsolete_baseline_entries": 0
     }
   },
-  "hosted_checks": "Consult GitHub Actions for the exact release commit. Local checks do not cover physical mobile devices.",
+  "hosted_checks": "Consult GitHub Actions for the release commit.",
   "physical_devices_installed_or_modified": false,
   "remaining_validation": [
-    "Two brief stalls on the Mac route",
-    "Five translator diagnostics for one vertex program",
-    "Physical iPhone and iPad endurance tests",
-    "Windows end-to-end conversion",
-    "Physical-device Wi-Fi and iCloud handoff",
-    "Complete Duo folding acceptance"
+    "Upgrade to a future stable version from the public download service",
+    "Windows execution and full conversion",
+    "Physical-device testing and longer play sessions"
   ]
 }

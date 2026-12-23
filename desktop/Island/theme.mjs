@@ -203,9 +203,9 @@ function lettering(){
   })
   dot('74503b',128,45,5.3)
 }
-function backdrop(){
+function backdrop(mac=false){
   rect('87dedd/b4eee1',0,0,704,147)
-  for(let j=0;j<6;j++)for(let i=0;i<26;i++)dot('fffef636',6+i*28+j%2*14,5+j*21,1.7)
+  if(!mac)for(let j=0;j<6;j++)for(let i=0;i<26;i++)dot('fffef636',6+i*28+j%2*14,5+j*21,1.7)
   dot('fff8c14d',649,48,40);dot('fff4b8',649,48,31);dot('ffdc68',649,48,28)
   dot('ffe67c',642,41,18)
   cloud(660,66,.91,'ffffef');cloud(351,98,.67,'faffefbc');cloud(17,92,.89,'ffffefe0')
@@ -215,7 +215,7 @@ function backdrop(){
   }
   rect('4cc8b9/32b29e',0,142,704,436)
   // Dappled water motif behind the stationery.
-  for(let j=0;j<16;j++)for(let i=0;i<15;i++){
+  if(!mac)for(let j=0;j<16;j++)for(let i=0;i<15;i++){
     const x=-8+i*53+(j%2)*26.5,y=158+j*29
     local(x,y,0,1,()=>{
       if((i+3*j)%4===0) {
@@ -225,17 +225,21 @@ function backdrop(){
     })
   }
   island()
-  lettering()
-  glint(348,45,7,'fffef7');glint(31,47,6);glint(333,25,4.7,'fff284');glint(656,97,6)
-  rect('168b8061',47,100,285,31,15.5)
-  rect('fff9df',47,98,285,30,15)
-  for(let x of [145,263])dot('bdae8b',x,113,2)
+  if(mac){
+    local(13,8,0,.84,lettering)
+  }else{
+    lettering()
+    glint(348,45,7,'fffef7');glint(31,47,6);glint(333,25,4.7,'fff284');glint(656,97,6)
+    rect('168b8061',47,100,285,31,15.5)
+    rect('fff9df',47,98,285,30,15)
+    for(let x of [145,263])dot('bdae8b',x,113,2)
+  }
   // Rounded paper with a slight irregularity, a thick ivory edge and a soft bottom shadow.
   rect('1686746a',26,163,652,397,42)
   rect('e3cfa0',26,158,652,397,42)
   rect('fffef1',26,154,652,396,42)
   rect('fff9e9',30,158,644,388,38)
-  for(let i=0;i<2;i++){
+  if(!mac)for(let i=0;i<2;i++){
     let y=243+i*71
     for(let x=116;x<639;x+=10)line('e4dac0',2,x,y,1,x+3.4,y)
   }
@@ -317,12 +321,43 @@ function note(){
   dot('976038',13,8,1.4);line('976038',2.6,13,12,1,13,17)
 }
 scene('backdrop',backdrop)
+scene('macBackdrop',()=>backdrop(true))
 scene('folder',folder);scene('key',key);scene('parcel',gift)
 scene('glass',magnifier);scene('plane',plane);scene('note',note)
 scene('warning',()=>{dot('d76048',13,13,10.6);dot('fffbec',13,18.5,1.45);line('fffbec',2.8,13,7,1,13,13.5)})
 scene('ok',()=>{dot('299f7b',13,13,10.6);line('fffdf3',2.7,8,13,1,11.6,16.5,1,18,9.2)})
 scene('shoot',()=>sprout(14,17,.63,8,'8bc956','388e5a'))
 scene('chevron',()=>line('267563',2.4,2,2,1,6,6,1,2,10))
+// Footer illustrations follow the colors and curved forms of the island.
+scene('signature',()=>{
+  dot('ecd699',16,25.2,12,2.5)
+  dot('c79951',16,24,7.2,2.2)
+  dot('d9b161',11,24,3.9,1.7)
+  sprout(15,18,.73,6,'8fca52','409d5e')
+  glint(26,6,3.4,'ffb245')
+  dot('ffcb57',6,6,1.5)
+})
+scene('repository',()=>{
+  // Three nodes of a branch on a sea-green enamel pin.
+  dot('166859',11,11.6,9.7)
+  dot('268677',11,10.5,9.7)
+  line('f5ffeb',1.8,7.7,6.4,1,7.7,15.4)
+  line('f5ffeb',1.8,7.7,13,2,9.1,10.2,14.5,12,14.5,8)
+  for(let [x,y] of [[7.7,6.4],[7.7,15.3],[14.5,7.1]]){
+    dot('f5ffeb',x,y,2.3);dot('268677',x,y,.92)
+  }
+})
+scene('journal',()=>{
+  local(11,11,-9,1,()=>{
+    rect('b9483a',-8,-8.8,16,18.4,3)
+    rect('ffedbd',-7,-6,13.7,14.2,2)
+    rect('f8715c/e55147',-8,-9.7,16,15.8,2.8)
+    rect('ce493d',-6,-9.35,1.55,15.3,.8)
+    poly('f6b531',2.1,5.7,5.7,5.7,5.7,10.5,3.9,9,2.1,10.5)
+    flower(1.3,-1.8,4.1,'fffefa','ffc34d')
+  })
+})
+
 scene('app',()=>{
   rect('51d8b6/1baa99',4,4,120,120,27)
   for(let x=18;x<119;x+=15)for(let y=18;y<116;y+=15)dot('f4ffdb44',x,y,1.6)

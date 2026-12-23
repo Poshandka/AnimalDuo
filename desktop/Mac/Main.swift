@@ -4,32 +4,26 @@ import UniformTypeIdentifiers
 
 private let localFiles=FileManager.default
 private let folderOfApp=Bundle.main.bundleURL.deletingLastPathComponent()
-private let projectWork=folderOfApp.deletingLastPathComponent().appendingPathComponent("work")
-private let localPython=projectWork.appendingPathComponent("build-venv/bin/python")
-private var isLocal:Bool {
-    folderOfApp.lastPathComponent=="outputs" && localFiles.isExecutableFile(atPath:localPython.path)
-}
 
 private enum Launch {
     static func process(_ args:[String]) throws -> Process {
         let task=Process()
         let here=Bundle.main.resourceURL!.appendingPathComponent("tools")
-        var env=ProcessInfo.processInfo.environment
-        let paths=["/opt/homebrew/bin","/usr/local/bin","/usr/local/share/dotnet","/usr/bin","/bin","/usr/sbin","/sbin"]
-        var choices=[URL]()
-        if isLocal {choices.append(localPython)}
-        if let specified=env["ANIMALDUO_PYTHON"] { choices.append(URL(fileURLWithPath:specified)) }
-        choices += ["/opt/homebrew/bin/python3.14","/usr/local/bin/python3.14"].map(URL.init(fileURLWithPath:))
-        guard let python=choices.first(where:{localFiles.isExecutableFile(atPath:$0.path)}) else {
-            throw NSError(domain:"AnimalDuo",code:1,userInfo:[NSLocalizedDescriptionKey:"请安装 Python 3.14 和依赖，或通过 ANIMALDUO_PYTHON 指定虚拟环境。"])
+        let runtime=here.appendingPathComponent("runtime")
+        let python=runtime.appendingPathComponent("bin/python3")
+        guard localFiles.isExecutableFile(atPath:python.path) else {
+            throw NSError(domain:"AnimalDuo",code:1,userInfo:[NSLocalizedDescriptionKey:"无法启动内置 Python，请在本机磁盘重新解压整个转译助手。"])
         }
-        env["PATH"]=([python.deletingLastPathComponent().path]+paths+[env["PATH"] ?? ""]).joined(separator:":")
-        if isLocal {
-            env["NUGET_PACKAGES"]=projectWork.appendingPathComponent("nuget").path
-            env["DOTNET_CLI_HOME"]=projectWork.appendingPathComponent("dotnet-home").path
+        var env=ProcessInfo.processInfo.environment.filter { key,_ in
+            !["PYTHON","DYLD_","DOTNET_","COMPlus_","NUGET_","MSBUILD","CAPSTONE_"].contains(where: { key.hasPrefix($0) })
         }
-        env["DOTNET_CLI_TELEMETRY_OPTOUT"]="1"
-        env["DOTNET_NOLOGO"]="1"
+        env.removeValue(forKey:"ANIMALDUO_PYTHON")
+        env.removeValue(forKey:"LIBCAPSTONE_PATH")
+        env.removeValue(forKey:"VIRTUAL_ENV")
+        env["PATH"]=[runtime.appendingPathComponent("bin").path,
+                     runtime.appendingPathComponent("dotnet").path,"/usr/bin","/bin","/usr/sbin","/sbin"].joined(separator:":")
+        env["PYTHONNOUSERSITE"]="1"
+        env["PYTHONDONTWRITEBYTECODE"]="1"
         task.environment=env
         task.executableURL=python
         task.currentDirectoryURL=here
@@ -38,27 +32,69 @@ private enum Launch {
     }
 }
 
-private enum OutputTarget:String,CaseIterable {
+enum OutputTarget:String,CaseIterable {
     case mac="mac-app", ios="ios"
 
-    static var initial:Self {
-        if #available(macOS 27.0, *) {return .mac}
-        return .ios
-    }
     var title:String { self == .mac ? "Mac 原生应用" : "iPhone / iPad" }
     var symbol:String { self == .mac ? "macbook" : "ipad.and.iphone" }
     var action:String { self == .mac ? "生成 Mac 应用" : "生成完整 IPA" }
     var hint:String {
-        self == .mac ? "需要 Apple 芯片和 macOS 27 或更高版本，请预留 32 GiB。"
-                     : "请预留至少 32 GiB 空间，生成的 IPA 需要签名后安装。"
+        self == .mac ? "Apple 芯片   ·   macOS 27 或更高版本   ·   预留 32 GiB 空间"
+                     : "预留 32 GiB 空间   ·   IPA 需要签名后安装"
     }
 }
 
-@MainActor private final class Model: NSObject,ObservableObject,NSWindowDelegate {
-    @Published private(set) var target=OutputTarget.initial
+@MainActor final class Model: NSObject,ObservableObject,NSWindowDelegate {
+    @Published private(set) var target:OutputTarget = .ios
     @Published var game:URL?
     @Published var key:URL?
-    @Published var destination:URL?=isLocal ? folderOfApp : nil
+    @Published var destination:URL?=folderOfApp.lastPathComponent=="outputs" ? folderOfApp : nil
+    let updates=UpdateChecker()
+    @Published private(set) var upgrade:UpgradeStep?
+    private var upgradeTask:Task<Void,Never>?
+    var updating:Bool {upgrade != nil}
+
+    func startUpgrade() {
+        guard !busy,!updating,case let .new(version,_,url?,_)=updates.result else {return}
+        updates.visible=false
+        drop=false
+        upgrade = .fetching(nil)
+        window?.standardWindowButton(.closeButton)?.isEnabled=false
+        upgradeTask=Task { [self] in
+            do {
+                let job=try BuilderUpgrade(version:version,url:url)
+                try await job.run(progress:{ [weak self] change in
+                    Task { @MainActor in
+                        guard let self,let phase=self.upgrade else {return}
+                        if case .fetching=change,!phase.canCancel {return}
+                        self.upgrade=change
+                    }
+                },ready:{self.upgrade = .verifying})
+                upgradeTask=nil
+                upgrade=nil
+                NSApp.terminate(nil)
+            } catch {
+                let cancelled=Task.isCancelled
+                upgradeTask=nil
+                upgrade=nil
+                window?.standardWindowButton(.closeButton)?.isEnabled=true
+                if cancelled {return}
+                let reason=(error as? UpgradeFailure)?.errorDescription ?? "无法完成本次更新，请检查可用空间并重试。"
+                updates.reportUpdateFailure(reason)
+            }
+        }
+    }
+
+    func cancelUpgrade() {
+        guard upgrade?.canCancel==true else {return}
+        upgradeTask?.cancel()
+    }
+
+
+    @Published var guide=GuideState()
+    var xcodeURL:URL?
+    var fontURL:URL?
+    var downloadTask:Process?
     @Published var busy=false
     @Published var checking=false
     @Published var result:URL?
@@ -67,21 +103,22 @@ private enum OutputTarget:String,CaseIterable {
     @Published var failure=false
     @Published var passed=false
     @Published var drop=false
+    @Published var editingFiles=false
     weak var window:NSWindow?
     private var activity:NSObjectProtocol?
     private(set) var started=Date()
-    func windowShouldClose(_ sender:NSWindow)->Bool { !busy }
+    func windowShouldClose(_ sender:NSWindow)->Bool { !busy && !updating }
     func reset() {
         result=nil; fraction=0; failure=false; passed=false
         message=""
     }
     func select(_ value:OutputTarget) {
-        guard !busy, target != value else {return}
+        guard !busy,!updating,!guide.visible, target != value else {return}
         target=value
         reset()
     }
     func openGame() {
-        guard !busy, target == .mac, let app=result, app.pathExtension=="app" else {return}
+        guard !busy,!updating, target == .mac, let app=result, app.pathExtension=="app" else {return}
         NSWorkspace.shared.openApplication(at:app,configuration:NSWorkspace.OpenConfiguration()) { _,error in
             guard error != nil else {return}
             DispatchQueue.main.async {
@@ -92,6 +129,7 @@ private enum OutputTarget:String,CaseIterable {
         }
     }
     func choose(_ kind:Int,forBuild:Bool=false) {
+        guard !busy,!updating else {return}
         let p=NSOpenPanel()
         p.canChooseDirectories=kind != 1
         p.canChooseFiles=kind==1
@@ -110,24 +148,36 @@ private enum OutputTarget:String,CaseIterable {
     }
     func apply(_ data:Data) {
         guard let j=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let state=j["stage"] as? String else {return}
+        guide.consume(j)
         if let msg=j["message"] as? String {message=msg}
         if let progress=j["percent"] as? NSNumber {fraction=max(fraction,min(100,progress.doubleValue))}
         if let f=j["file"] as? String, state=="done", j["target"] as? String == target.rawValue,
            localFiles.fileExists(atPath:f) {result=URL(fileURLWithPath:f)}
         if state=="failed" {failure=true}
-        if state=="checked" || result != nil {passed=true}
+        if state=="checked" || (state=="done" && result != nil) {passed=true}
     }
-    func run(_ build:Bool) {
-        guard !busy,!build || game != nil else {return}
-        let output=destination ?? game
-        guard let output else {choose(2);return}
+    func run(_ build:Bool,guideOnly:Bool=false,notice:String="") {
+        guard !busy,!updating,!build || game != nil,!guide.visible || guideOnly else {return}
+        editingFiles=false
+        let useInputs = !guideOnly && game != nil
+        let testVolume = !guideOnly || guide.issue == .sign
+        let output = (testVolume ? (destination ?? game) : nil) ?? localFiles.temporaryDirectory
+        let selectedResult = guideOnly ? result : nil
         reset()
+        result=selectedResult
+        guide=GuideState(visible:guideOnly,notice:notice)
         checking = !build
-        var args=[build ? "convert" : (game==nil ? "verify-tool":"check"),"--target",target.rawValue,"--output",output.path]
-        if let game { args+=["--input",game.path] }
-        if let key { args+=["--keys",key.path] }
+        var args=[build ? "convert" : (useInputs ? "check":"verify-tool"),"--target",target.rawValue,"--output",output.path]
+        if useInputs,let game { args+=["--input",game.path] }
+        if useInputs,let key { args+=["--keys",key.path] }
         do {
             let process=try Launch.process(args)
+            var environment=process.environment ?? [:]
+            environment["ANIMALDUO_GUIDE"]="1"
+            environment["ANIMALDUO_XCODE_HINT"]=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.dt.Xcode")?.path
+            if let xcodeURL {environment["DEVELOPER_DIR"]=xcodeURL.appendingPathComponent("Contents/Developer").path}
+            if let fontURL {environment["ANIMALDUO_FONT"]=fontURL.path}
+            process.environment=environment
             let pipe=Pipe()
             process.standardOutput=pipe
             process.standardError=FileHandle.nullDevice
@@ -138,7 +188,7 @@ private enum OutputTarget:String,CaseIterable {
             }
             busy=true
             window?.standardWindowButton(.closeButton)?.isEnabled=false
-            message="正在检查本机环境…"
+            message="正在检查内置组件、Xcode 和 Metal…"
             DispatchQueue.global(qos:.userInitiated).async {
                 var pending=Data()
                 while true {
@@ -157,9 +207,12 @@ private enum OutputTarget:String,CaseIterable {
                     self.busy=false
                     self.window?.standardWindowButton(.closeButton)?.isEnabled=true
                     if process.terminationStatus != 0 || !self.passed || (build && self.result == nil) {
-                        if !self.failure {self.message="生成未完成。请检查输出位置、磁盘空间和本机依赖。"}
+                        if !self.failure {self.message="未完成。请检查输出盘空间、Xcode 和 Metal 工具链。"}
                         self.failure=true; self.passed=false
-                    } else {self.fraction=100}
+                    } else {
+                        self.fraction=100
+                        self.guide.notice=""
+                    }
                 }
             }
         } catch {
@@ -185,10 +238,10 @@ private struct Art: View {
               let book=try? Sketch(root.appendingPathComponent("Island/theme.json")) else{return [:]}
         let frames:[String:(Int,Int)]=[
             "backdrop":(704,578),"folder":(58,58),"key":(58,58),"parcel":(58,58),
-            "glass":(28,28),"plane":(30,30),"chevron":(8,12),"note":(26,26),
-            "shoot":(28,28),"ok":(26,26),"warning":(26,26)]
+            "repository":(22,22),"journal":(22,22),
+            "plane":(30,30),"signature":(32,30),"ok":(26,26),"warning":(26,26)]
         return Dictionary(uniqueKeysWithValues:frames.map { key,size in
-            (key,book.raster(key,w:size.0,h:size.1,scale:2))
+            (key,book.raster(key=="backdrop" ? "macBackdrop":key,w:size.0,h:size.1,scale:2))
         })
     }()
     var kind:String
@@ -204,11 +257,11 @@ private struct Art: View {
     }
 }
 private enum Taste {
-    case pick, check, build, clear
+    case pick, build, clear, sea
     var colors:(String,String,String) {
         switch self {
+        case .sea:return ("d3f3e9","a5dcca","baf0de")
         case .pick:return ("d7f1df","b9e1c8","bcebd3")
-        case .check:return ("d2f2e1","acd9bd","b9edd1")
         case .build:return ("ffda56","e4a949","ffe581")
         case .clear:return ("f4eccf","e2d7b9","fff2b8")
         }
@@ -223,7 +276,7 @@ private struct SoftButton: ButtonStyle {
         let press=configuration.isPressed
         let over=hovering && enabled
         let (base,under,bright)=kind.colors
-        let depth: CGFloat = kind == .build || kind == .check ? 4 : 2
+        let depth: CGFloat = kind == .build ? 4 : 2
         return configuration.label
             .background {
                 ZStack {
@@ -241,6 +294,416 @@ private struct SoftButton: ButtonStyle {
             .onHover {hovering=$0}
     }
 }
+private struct GuidePanel:View {
+    @ObservedObject var state:Model
+    private var guide:GuideState {state.guide}
+
+    private func row(_ key:String,_ title:String,_ icon:String,_ note:String,
+                     _ button:String?,_ action:@escaping ()->Void)->some View {
+        let issue=guide.issue?.component==key ? guide.issue : nil
+        let ready=guide.ready[key]
+        let active=guide.downloading && key=="metal"
+        let tint=active ? teal : (issue != nil ? rust : (ready != nil ? moss : secondaryInk))
+        return HStack(spacing:16) {
+            Image(systemName:active ? "arrow.down" : (issue != nil ? "exclamationmark" : (ready != nil ? "checkmark":icon)))
+                .font(.system(size:18,weight:.bold)).foregroundStyle(tint).frame(width:37,height:37)
+                .background(Circle().fill(Color(ink:issue != nil && !active ? "ffe7db" : (active || ready != nil ? "dbf0df":"f7efd4"))))
+                .accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:4) {
+                Text(title).font(.system(size:17,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                if active {
+                    HStack(spacing:10) {
+                        if let n=guide.percent {
+                            ZStack(alignment:.leading) {
+                                Capsule().fill(Color(ink:"c4e3c7"))
+                                Capsule().fill(teal).frame(width:1.7*CGFloat(n))
+                            }.frame(width:170,height:8)
+                            Text("\(n)%").monospacedDigit()
+                        } else {
+                            ProgressView().controlSize(.small)
+                            Text(guide.stopping ? "正在停止…" : "正在连接 Apple 并安装组件…")
+                        }
+                    }.foregroundStyle(teal)
+                } else {
+                    Text(issue?.summary ?? ready ?? (state.busy && !guide.downloading ? "正在检测…" : note))
+                        .font(.system(size:14,weight:.semibold,design:.rounded)).foregroundStyle(tint)
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                }
+            }
+            Spacer(minLength:4)
+            if let button {
+                Button(action:action) {
+                    Text(button).font(.system(size:14,weight:.bold,design:.rounded))
+                        .foregroundStyle(teal).frame(width:108,height:36)
+                }.buttonStyle(QuietButton()).disabled(state.busy)
+            }
+        }.frame(width:588,height:70)
+    }
+
+    private var message:String {
+        if guide.downloading {
+            return guide.stopping ? "正在取消下载，完成后会重新检测。" : "由 Xcode 下载并安装 Metal 工具链。安装完成后会自动试编译。"
+        }
+        if state.busy {return "正在检查转译环境并试编译，请稍候。"}
+        if !guide.notice.isEmpty {return guide.notice}
+        if state.passed && !state.failure {return "组件已就绪，可以返回继续转译。"}
+        return state.message
+    }
+
+    var body:some View {
+        let problem=state.failure && !state.busy
+        let ready=state.passed && !problem && !state.busy
+        let main=guide.downloading ? (guide.stopping ? "正在取消…" : "取消下载") :
+            (state.busy ? "检测中…" : (guide.issue?.action ?? "返回转译"))
+        ZStack(alignment:.topLeading) {
+            HStack(spacing:12) {
+                Button {state.leaveGuide()} label:{
+                    Label("返回",systemImage:"chevron.left").font(.system(size:14,weight:.bold,design:.rounded))
+                        .foregroundStyle(.white).frame(width:80,height:32)
+                        .background(Capsule().fill(teal)).contentShape(Capsule())
+                }.buttonStyle(.plain).disabled(state.busy).keyboardShortcut(.cancelAction)
+                Text("安装向导").font(.system(size:16,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                Spacer(minLength:0)
+                Text(state.target.title).font(.system(size:13,weight:.semibold,design:.rounded))
+                    .foregroundStyle(secondaryInk).padding(.trailing,13)
+            }.frame(width:288,alignment:.leading).padding(4).background(Capsule().fill(Color(ink:"fff9e9")).shadow(color:teal.opacity(0.32),radius:0,y:3))
+                .offset(x:42,y:96)
+            VStack(spacing:1) {
+                row("xcode","Xcode 与开发工具","hammer.fill","包含平台 SDK 和编译工具","选择 Xcode") {
+                    state.chooseComponent(font:false)
+                }
+                row("metal","Metal 工具链","square.3.layers.3d","用于编译游戏着色器",
+                    guide.application != nil && guide.issue?.component=="metal" && !guide.downloading ? "打开 Xcode" : nil) {
+                    state.openXcode()
+                }
+                row("font","打包字体","character.book.closed.fill","支持本机 TTF / TTC 文件",
+                    guide.issue == .font ? "打开字体册" : "选择字体") {
+                    if guide.issue == .font {state.openFontBook()} else {state.chooseComponent(font:true)}
+                }
+            }.offset(x:58,y:172)
+            HStack(spacing:11) {
+                if problem {Art("warning")}
+                Text(message).font(.system(size:14,weight:.semibold,design:.rounded))
+                    .foregroundStyle(problem ? rust : (ready ? moss : cocoa))
+                    .lineLimit(2).minimumScaleFactor(0.82).multilineTextAlignment(.center).help(message)
+            }.padding(.horizontal,15).frame(width:588,height:48)
+                .background(RoundedRectangle(cornerRadius:22).fill(problem ? Color(ink:"ffe7db"):.clear))
+                .offset(x:58,y:382)
+            HStack(spacing:16) {
+                Button {state.inspect()} label:{
+                    HStack(spacing:10) {
+                        Image(systemName:"arrow.clockwise").font(.system(size:14,weight:.semibold))
+                        Text("重新检测").font(.system(size:15,weight:.semibold,design:.rounded))
+                    }.foregroundStyle(teal).frame(width:202,height:46)
+                }.buttonStyle(QuietButton()).disabled(state.busy)
+                Button {
+                    if guide.downloading {state.cancelMetal()} else {state.guideAction()}
+                } label:{
+                    HStack(spacing:10) {
+                        Image(systemName:guide.downloading ? "stop.circle" : (guide.issue == nil ? "checkmark.circle" : "arrow.down.circle.fill"))
+                        Text(main)
+                    }.font(.system(size:18,weight:.bold,design:.rounded)).foregroundStyle(cocoa).frame(width:370,height:46)
+                }.buttonStyle(SoftButton(kind:.build)).disabled(guide.stopping || (state.busy && !guide.downloading))
+            }.offset(x:58,y:436)
+        }.frame(width:704,height:578,alignment:.topLeading)
+    }
+}
+
+
+private enum ProjectSite:String,CaseIterable {
+    case github="GitHub", redbook="小红书"
+
+    var icon:String { self == .github ? "repository":"journal" }
+
+    var url:URL {
+        switch self {
+        case .github: return URL(string:BuilderRelease.repository)!
+        case .redbook: return URL(string:"https://xhslink.com/o/3VwQf1aEJ3h")!
+        }
+    }
+}
+
+private struct QuietButton:ButtonStyle {
+    var tint=teal
+    @State private var hovering=false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration:Configuration)->some View {
+        configuration.label
+            .foregroundStyle(hovering && enabled ? teal:tint)
+            .background {
+                Capsule().fill(teal.opacity(!enabled ? 0 : (configuration.isPressed ? 0.15 : (hovering ? 0.08 : 0))))
+            }
+            .contentShape(Rectangle())
+            .opacity(enabled ? 1:0.55)
+            .onHover {hovering=$0}
+    }
+}
+
+private struct ProjectFooter:View {
+    var body:some View {
+        HStack(spacing:2) {
+            HStack(spacing:5) {
+                Art("signature").scaleEffect(0.82)
+                Text("by Poshanka").font(.system(size:14,weight:.semibold,design:.rounded)).foregroundStyle(secondaryInk)
+            }.accessibilityElement(children:.combine)
+            Spacer()
+            ForEach(ProjectSite.allCases,id:\.self) { site in
+                Link(destination:site.url) {
+                    HStack(spacing:6) {
+                        Art(site.icon)
+                        Text(site.rawValue).font(.system(size:13,weight:.semibold,design:.rounded))
+                    }.frame(width:94,height:32)
+                }.buttonStyle(QuietButton(tint:secondaryInk))
+                    .accessibilityLabel(site == .github ? "打开 AnimalDuo 的 GitHub 仓库" : "打开 Poshanka 的小红书主页")
+                    .help(site.url.absoluteString)
+            }
+        }.frame(width:588,height:32)
+    }
+}
+
+
+private struct UpdatePanel:View {
+    let result:UpdateResult
+    let version:String
+    let retry:()->Void
+    let close:()->Void
+    var install:(()->Void)?=nil
+    var body:some View {
+        VStack(alignment:.leading,spacing:13) {
+            HStack(spacing:9) {
+                if result == .checking {
+                    ProgressView().controlSize(.small).frame(width:26,height:26)
+                } else if case .failure=result { Art("warning") }
+                else if case .installFailure=result { Art("warning") }
+                else if case .new=result { Art("signature") }
+                else { Art("ok") }
+                Text(result.title).font(.system(size:17,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                Spacer()
+                Button(action:close) {
+                    Image(systemName:"xmark").font(.system(size:11,weight:.bold)).frame(width:25,height:25).foregroundStyle(cocoa)
+                }.buttonStyle(SoftButton(kind:.clear)).accessibilityLabel("关闭更新提示")
+            }
+            Text("AnimalDuo 转译助手  ·  本机 v"+version)
+                .font(.system(size:13,weight:.bold,design:.rounded)).foregroundStyle(teal)
+            Text(verbatim:result.message).font(.system(size:14,weight:.medium,design:.rounded))
+                .foregroundStyle(cocoa).lineLimit(5).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
+            if case .new(_,_,.some,_)=result {
+                Text(install == nil ? "当前任务结束后即可更新。":"更新后会重新打开助手，需重新选择文件。游戏和存档会保留。")
+                    .font(.system(size:13,weight:.medium,design:.rounded)).foregroundStyle(secondaryInk)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+            if result != .checking {
+                HStack(spacing:10) {
+                    Link(destination:result.details) {
+                        Label("查看发布页",systemImage:"arrow.up.right").font(.system(size:13,weight:.bold,design:.rounded))
+                            .foregroundStyle(teal).frame(width:124,height:32)
+                    }.buttonStyle(SoftButton(kind:.sea))
+                    Spacer()
+                    if case .new(_,_,.some,_)=result {
+                        Button {install?()} label:{
+                            Text("下载并更新").font(.system(size:13,weight:.bold,design:.rounded))
+                                .foregroundStyle(cocoa).frame(width:126,height:32)
+                        }.buttonStyle(SoftButton(kind:.build)).disabled(install==nil)
+                    } else {
+                        Button(action:retry) {
+                            Text("重新检查").font(.system(size:13,weight:.bold,design:.rounded))
+                                .foregroundStyle(cocoa).frame(width:104,height:32)
+                        }.buttonStyle(SoftButton(kind:.clear))
+                    }
+                }
+            }
+        }.padding(20).frame(width:345,alignment:.leading)
+            .background(Color(ink:"fff9e9").ignoresSafeArea())
+    }
+}
+
+private struct UpdateBadge:View {
+    @ObservedObject var state:Model
+    @ObservedObject var checker:UpdateChecker
+    private var installAction:(()->Void)? {
+        if state.busy || state.updating {return nil}
+        return {state.startUpgrade()}
+    }
+    @State private var hovering=false
+    var body:some View {
+        Button {checker.check()} label:{
+            HStack(spacing:3) {
+                if hovering {Text("检查更新")}
+                else {
+                    Text("v"+checker.version)
+                    Image(systemName:"arrow.clockwise").font(.system(size:10,weight:.bold))
+                }
+            }.font(.system(size:11,weight:.heavy,design:.rounded)).foregroundStyle(teal)
+                .lineLimit(1).minimumScaleFactor(0.8).frame(width:64,height:24)
+                .background(Capsule().fill(Color(ink:hovering ? "fff2bb":"fff9e9").opacity(hovering ? 1:0.86)))
+                .contentShape(Capsule())
+        }.buttonStyle(.plain).onHover {hovering=$0}
+            .accessibilityLabel("检查更新，当前版本 "+checker.version)
+            .help("检查转译助手更新 ⌘U")
+            .popover(isPresented:$checker.visible,arrowEdge:.bottom) {
+                UpdatePanel(result:checker.result,version:checker.version,retry:checker.check,close:{checker.visible=false},
+                            install:installAction)
+            }
+    }
+}
+
+
+private struct UpgradePanel:View {
+    let step:UpgradeStep
+    let cancel:()->Void
+    var body:some View {
+        VStack(spacing:18) {
+            Art("parcel")
+            Text("正在更新转译助手").font(.system(size:21,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+            Text(step.message).font(.system(size:15,weight:.medium,design:.rounded)).foregroundStyle(teal)
+            if case .fetching(let percent?)=step,percent>0 {
+                ProgressView(value:Double(percent),total:100).tint(teal).frame(width:364)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+            if step.canCancel {
+                Button(action:cancel) {
+                    Text("取消下载").font(.system(size:14,weight:.bold,design:.rounded)).frame(width:120,height:34)
+                }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+            }
+        }.frame(width:588,height:316)
+    }
+}
+
+
+private struct FileOptions:View {
+    @ObservedObject var state:Model
+    let close:()->Void
+
+    private func row(_ kind:Int,_ icon:String,_ label:String,_ url:URL?,_ prompt:String)->some View {
+        let value=url?.path ?? prompt
+        return HStack(spacing:12) {
+            Button {state.choose(kind)} label:{
+                HStack(spacing:18) {
+                    Art(icon)
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(label).font(.system(size:17,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                        Text(verbatim:value).font(.system(size:14,weight:.medium,design:.rounded))
+                            .foregroundStyle(url==nil ? secondaryInk:teal).lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength:4)
+                }.frame(maxWidth:.infinity,minHeight:68,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(value).accessibilityLabel("选择"+label+"，"+value)
+            if url != nil {
+                Button {
+                    if kind==1 {state.key=nil} else {state.destination=nil}
+                    state.reset()
+                } label:{
+                    Text("恢复默认").font(.system(size:13,weight:.semibold)).frame(width:76,height:32)
+                }.buttonStyle(QuietButton(tint:secondaryInk)).accessibilityLabel("恢复默认"+label)
+            }
+            Button {state.choose(kind)} label:{
+                Text(url==nil ? "选择":"更换").font(.system(size:14,weight:.bold,design:.rounded))
+                    .foregroundStyle(teal).frame(width:82,height:34)
+            }.buttonStyle(SoftButton(kind:.pick)).accessibilityLabel("选择"+label)
+        }.frame(height:80)
+    }
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:0) {
+            HStack {
+                Text("文件设置").font(.system(size:21,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                Spacer()
+                Button(action:close) {
+                    Image(systemName:"xmark").font(.system(size:14,weight:.semibold)).frame(width:32,height:32)
+                }.buttonStyle(QuietButton(tint:secondaryInk)).keyboardShortcut(.cancelAction).accessibilityLabel("关闭文件设置")
+            }.frame(height:34)
+            Text("设置会立即生效，切换平台时保留。").font(.system(size:14)).foregroundStyle(secondaryInk)
+                .padding(.top,4).padding(.bottom,14)
+            row(1,"key","本机密钥",state.key,"自动查找游戏文件夹中的 prod.keys")
+            Rectangle().fill(Color(ink:"e9dfc9")).frame(height:1)
+            row(2,"parcel","保存位置",state.destination,"与游戏文件夹相同")
+            Spacer()
+            Button(action:close) {
+                Text("完成").font(.system(size:18,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                    .frame(width:588,height:44)
+            }.buttonStyle(SoftButton(kind:.build)).keyboardShortcut(.defaultAction)
+        }.frame(width:588,height:291)
+    }
+}
+
+private struct GameFolder:View {
+    @ObservedObject var state:Model
+    @State private var hovering=false
+    private var label:String {
+        if state.drop {return "松开以选择文件夹"}
+        guard let folder=state.game else {return "选择或拖入游戏文件夹"}
+        return folder.lastPathComponent.isEmpty ? folder.path:folder.lastPathComponent
+    }
+    private var detail:String {
+        if state.game == nil || state.drop {return "请把游戏本体和 3.0.3 更新放在同一个文件夹里"}
+        let destination=state.destination?.lastPathComponent ?? "游戏文件夹"
+        return "保存到 " + destination + "   ·   点击更换游戏文件夹"
+    }
+    var body:some View {
+        let active=state.drop || hovering
+        let area=RoundedRectangle(cornerRadius:24,style:.continuous)
+        Button {state.choose(0)} label:{
+            VStack(spacing:5) {
+                Art("folder")
+                Text(verbatim:label).font(.system(size:20,weight:.bold,design:.rounded))
+                    .foregroundStyle(active ? teal:cocoa)
+                Text(verbatim:detail).font(.system(size:14,weight:.medium,design:.rounded)).foregroundStyle(secondaryInk)
+            }
+            .lineLimit(1).truncationMode(.middle)
+            .padding(.horizontal,24).frame(width:588,height:151)
+            .background(area.fill(Color(ink:active ? "e9f7e6":"fffdf4")))
+            .overlay(area.strokeBorder(Color(ink:active ? "36937c":"a6c9b2"),
+                                        style:StrokeStyle(lineWidth:1.6,lineCap:.round,dash:[5,5])))
+            .contentShape(area)
+        }.buttonStyle(.plain).onHover {hovering=$0}
+            .accessibilityLabel(state.game == nil ? label:"更换游戏文件夹，"+label)
+            .help(state.game?.path ?? "点击选择，或拖入一个含本体和更新的文件夹")
+    }
+}
+
+private struct BuildProgress:View {
+    @ObservedObject var state:Model
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body:some View {
+        VStack(spacing:0) {
+            Art(state.checking ? "folder":"parcel")
+            Text(state.checking ? "正在检查环境":"正在"+state.target.action)
+                .font(.system(size:21,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+                .padding(.top,11)
+            if let name=state.game?.lastPathComponent {
+                Text(verbatim:name).font(.system(size:14,weight:.medium,design:.rounded))
+                    .lineLimit(1).truncationMode(.middle).foregroundStyle(secondaryInk).padding(.top,6)
+            }
+            Spacer().frame(height:26)
+            HStack(alignment:.bottom,spacing:14) {
+                Text(verbatim:state.message).font(.system(size:15,weight:.semibold,design:.rounded))
+                    .foregroundStyle(teal).lineLimit(3).minimumScaleFactor(0.84).help(state.message)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+                if state.fraction>0 {
+                    Text("\(Int(state.fraction))%").font(.system(size:17,weight:.bold,design:.rounded))
+                        .monospacedDigit().foregroundStyle(teal).fixedSize()
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            ZStack(alignment:.leading) {
+                Capsule().fill(Color(ink:"d7eadb"))
+                Capsule().fill(Color(ink:"38b092")).frame(width:500*state.fraction/100)
+            }.frame(width:500,height:10).padding(.top,12)
+                .animation(reduced ? nil:.easeOut(duration:0.26),value:state.fraction)
+            TimelineView(.periodic(from:state.started,by:1)) { timeline in
+                let seconds=max(0,Int(timeline.date.timeIntervalSince(state.started)))
+                Text(String(format:"已用时  %02d:%02d",seconds/60,seconds%60))
+                    .font(.system(size:14,weight:.medium,design:.rounded))
+                    .monospacedDigit().foregroundStyle(secondaryInk)
+            }.padding(.top,16)
+        }.frame(width:500,height:316)
+    }
+}
+
+
 private struct Panel:View {
     @ObservedObject var state:Model
     @Environment(\.accessibilityReduceMotion) var reduced
@@ -269,126 +732,113 @@ private struct Panel:View {
         .accessibilityElement(children:.contain)
         .accessibilityLabel("选择生成的应用类型")
     }
-    private func row(_ idx:Int,_ icon:String,_ name:String,_ url:URL?,_ prompt:String)->some View {
-        let restore=idx>0 && url != nil
-        let active=idx==0 && state.drop
-        let value=url.map{ $0.lastPathComponent.isEmpty ? $0.path : $0.lastPathComponent } ?? prompt
-        return HStack(spacing:0) {
-            Button{ state.choose(idx) } label:{
-                HStack(spacing:18){
-                    Art(icon)
-                    VStack(alignment:.leading,spacing:4){
-                        Text(name).font(.system(size:18,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
-                        Text(active ? "松开即可导入文件夹" : value)
-                            .font(.system(size:14,weight:url == nil ? .medium : .semibold,design:.rounded))
-                            .foregroundStyle(url==nil && !active ? secondaryInk:teal)
-                            .lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer(minLength:8)
-                }
-                .frame(maxWidth:.infinity,minHeight:65,alignment:.leading)
-                .contentShape(Rectangle())
-            }.buttonStyle(.plain).help(idx==1 ? value : (url?.path ?? prompt))
-                .accessibilityLabel(name+"，"+value)
-            if restore {
-                Button { if idx==1 {state.key=nil} else {state.destination=nil}; state.reset() } label:{
-                    Image(systemName:"xmark").font(.system(size:11,weight:.bold))
-                        .foregroundStyle(cocoa).frame(width:26,height:26)
-                }.buttonStyle(SoftButton(kind:.clear)).help("恢复默认"+name)
-                    .accessibilityLabel("恢复默认"+name).padding(.trailing,15)
-            }
-            Button {state.choose(idx)} label:{
-                HStack(spacing:10) {
-                    Text(url==nil ? "选择" : "更换").font(.system(size:15,weight:.bold,design:.rounded))
-                    Art("chevron")
-                }.foregroundStyle(teal).frame(width:98,height:36)
-            }.buttonStyle(SoftButton(kind:.pick)).accessibilityLabel("选择"+name)
-        }
-        .disabled(state.busy)
-        .frame(width:588,height:70)
-        .background {
-            if active {
-                RoundedRectangle(cornerRadius:27).fill(Color(ink:"eff4ce"))
-                    .overlay(RoundedRectangle(cornerRadius:27).stroke(teal,style:StrokeStyle(lineWidth:2,dash:[5,5])))
-                    .padding(.horizontal,-14).padding(.vertical,2)
-            }
-        }
+    private func shortcut(_ title:String,_ icon:String,_ action:@escaping ()->Void)->some View {
+        Button(action:action) {
+            HStack(spacing:7) {
+                Image(systemName:icon).font(.system(size:14,weight:.medium))
+                Text(title).font(.system(size:14,weight:.semibold,design:.rounded))
+            }.frame(width:132,height:36)
+        }.buttonStyle(QuietButton()).accessibilityLabel(title)
+    }
+
+    private var shortcuts:some View {
+        HStack(spacing:13) {
+            shortcut("文件设置","slider.horizontal.3") {state.editingFiles=true}
+                .help("更改本机密钥与保存位置")
+            Divider().frame(height:14)
+            shortcut("检查环境","magnifyingglass") {state.run(false)}
+                .help("检查转译组件、已选文件和保存位置")
+            Divider().frame(height:14)
+            shortcut("安装向导","wrench.and.screwdriver") {state.inspect()}
+                .help("检查并安装转译组件，无需选择游戏文件")
+        }.frame(width:588,height:36)
     }
     private var status:some View {
-        let hasSuccess=state.passed && !state.failure && !state.busy
+        let ready=state.passed && !state.failure
         let text=state.message.isEmpty ? state.target.hint:state.message
-        let tone=state.failure ? rust:(hasSuccess || state.busy ? moss:cocoa)
-        return ZStack {
-            RoundedRectangle(cornerRadius:22).fill(Color(ink:state.failure ? "ffe7db" : (hasSuccess || state.busy ? "e4f4dc":"f7efd4")))
-            HStack(spacing:11){
-                Art(state.failure ? "warning" : (hasSuccess ? "ok" : (state.busy ? "shoot":"note")))
-                Text(text)
-                    .font(.system(size:14,weight:.semibold,design:.rounded)).foregroundStyle(tone)
-                    .lineLimit(2).minimumScaleFactor(0.84).frame(maxWidth:.infinity,alignment:.leading)
-                    .help(text)
-                if state.busy {
-                    TimelineView(.periodic(from:state.started,by:1)) { timeline in
-                        let seconds=max(0,Int(timeline.date.timeIntervalSince(state.started)))
-                        Text(String(format:"%02d:%02d   %d%%",seconds/60,seconds%60,Int(state.fraction)))
-                            .font(.system(size:14,weight:.bold,design:.rounded))
-                            .monospacedDigit().foregroundStyle(teal).fixedSize()
-                    }
-                }
-            }.padding(.horizontal,15).offset(y:state.busy ? -6:0)
-            if state.busy {
-                ZStack(alignment:.leading) {
-                    Capsule().fill(Color(ink:"c4e3c7"))
-                    Capsule().fill(Color(ink:"38b092")).frame(width:max(6,548*state.fraction/100))
-                }.frame(width:548,height:7).offset(y:15)
-                    .animation(reduced ? nil:.easeOut(duration:0.26),value:state.fraction)
-            }
-        }.frame(width:588,height:56)
-        .accessibilityElement(children:.combine)
+        let tone=state.failure ? rust : (ready ? moss:secondaryInk)
+        return HStack(spacing:8) {
+            if state.failure || ready {Art(state.failure ? "warning":"ok").scaleEffect(0.83)}
+            Text(verbatim:text)
+                .font(.system(size:state.message.isEmpty ? 13:14,weight:.medium,design:.rounded)).foregroundStyle(tone)
+                .lineLimit(2).minimumScaleFactor(0.84).help(text)
+        }.frame(width:568,height:44)
+            .accessibilityElement(children:.combine)
     }
-    private func action(_ label:String,_ icon:String,_ kind:Taste,_ width:CGFloat,_ block:@escaping ()->Void)->some View {
-        Button(action:block) {
+
+    private func primary(_ label:String,_ icon:String,_ action:@escaping ()->Void)->some View {
+        Button(action:action) {
             HStack(spacing:10) {
                 Art(icon)
-                Text(label).font(.system(size:kind == .build ? 19:16,weight:.bold,design:.rounded))
-            }.frame(width:width,height:52).foregroundStyle(kind == .build ? cocoa:teal)
-        }.buttonStyle(SoftButton(kind:kind)).accessibilityLabel(label)
+                Text(label).font(.system(size:19,weight:.bold,design:.rounded))
+            }.frame(width:588,height:46).foregroundStyle(cocoa)
+        }.buttonStyle(SoftButton(kind:.build)).accessibilityLabel(label)
     }
+
+    @ViewBuilder private func finished(_ result:URL)->some View {
+        let reveal={NSWorkspace.shared.activateFileViewerSelecting([result])}
+        VStack(spacing:6) {
+            Art("parcel")
+            Text(verbatim:result.lastPathComponent).font(.system(size:20,weight:.bold,design:.rounded)).foregroundStyle(cocoa)
+            Text(verbatim:result.deletingLastPathComponent().path)
+                .font(.system(size:14,weight:.medium,design:.rounded)).foregroundStyle(secondaryInk)
+        }.lineLimit(1).truncationMode(.middle).frame(width:556,height:151).help(result.path).offset(x:74,y:181)
+        HStack(spacing:13) {
+            shortcut("返回转译","chevron.left") {state.reset()}
+            Divider().frame(height:14)
+            shortcut("重新生成","arrow.clockwise") {state.run(true)}
+            if state.target == .mac {
+                Divider().frame(height:14)
+                shortcut("在访达中显示","folder",reveal)
+            }
+        }.frame(width:588,height:36).offset(x:58,y:344)
+        if state.target == .mac {
+            primary("打开游戏","ok") {state.openGame()}.offset(x:58,y:393)
+        } else {
+            primary("在访达中显示","ok",reveal).offset(x:58,y:393)
+        }
+    }
+
     var body:some View {
         ZStack(alignment:.topLeading) {
             Art("backdrop")
-            heading.offset(x:42,y:96)
-            VStack(spacing:1) {
-                row(0,"folder","游戏文件夹",state.game,"拖入本体和 3.0.3 更新所在的文件夹")
-                row(1,"key","本机密钥",state.key,"自动查找游戏文件夹中的 prod.keys")
-                row(2,"parcel","保存位置",state.destination,"与游戏文件夹相同")
-            }.offset(x:58,y:172)
-            status.offset(x:58,y:394)
-            HStack(spacing:16) {
-                if let result=state.result, state.target == .mac {
-                    action("重新生成","plane",.check,157) {state.run(true)}
-                    action("在访达中显示","glass",.check,186) {NSWorkspace.shared.activateFileViewerSelecting([result])}
-                    action("打开游戏","ok",.build,213) {state.openGame()}
+            UpdateBadge(state:state,checker:state.updates).disabled(state.updating).offset(x:319,y:54)
+            if let step=state.upgrade {
+                heading.disabled(true).offset(x:42,y:96)
+                UpgradePanel(step:step,cancel:state.cancelUpgrade).offset(x:58,y:168)
+            } else if state.guide.visible {
+                GuidePanel(state:state)
+            } else {
+                heading.offset(x:42,y:96)
+                if state.editingFiles {
+                    FileOptions(state:state) {state.editingFiles=false}.offset(x:58,y:187)
+                } else if state.busy {
+                    BuildProgress(state:state).offset(x:102,y:168)
                 } else {
-                    action(state.checking && state.busy ? "检查中…" : "检查环境","glass",.check,state.result == nil ? 202:166) {state.run(false)}
-                    if let result=state.result {
-                        action("在访达中显示","ok",.check,177) {
-                            NSWorkspace.shared.activateFileViewerSelecting([result])
-                        }
+                    if let result=state.result,!state.drop {
+                        finished(result)
+                    } else {
+                        GameFolder(state:state).offset(x:58,y:181)
+                        shortcuts.offset(x:58,y:344)
+                        primary(state.target.action,"plane") {
+                            if state.game==nil {state.choose(0,forBuild:true)}
+                            if state.game != nil {state.run(true)}
+                        }.keyboardShortcut(.defaultAction).offset(x:58,y:393)
                     }
-                    action(state.busy && !state.checking ? "正在生成…" : (state.result == nil ? state.target.action:"重新生成"),"plane",.build,state.result == nil ? 370:213) {
-                        if state.game==nil {state.choose(0,forBuild:true)}
-                        if state.game != nil {state.run(true)}
-                    }.keyboardShortcut(.defaultAction)
+                    status.offset(x:68,y:449)
                 }
-            }.disabled(state.busy).offset(x:58,y:467)
+            }
+            Rectangle().fill(Color(ink:"eae1cb")).frame(width:588,height:1).offset(x:58,y:496)
+            ProjectFooter().offset(x:58,y:504)
         }
+
         .frame(width:704,height:578,alignment:.topLeading)
         .background(Color(ink:"fff9e9"))
         .dropDestination(for:URL.self) { urls,_ in
-            guard !state.busy,urls.count==1,let url=urls.first,url.isFileURL,
+            guard !state.busy,!state.updating,!state.guide.visible,!state.editingFiles,urls.count==1,let url=urls.first,url.isFileURL,
                   (try? url.resourceValues(forKeys:[.isDirectoryKey]).isDirectory)==true else{return false}
             state.game=url;state.reset();return true
-        } isTargeted:{state.drop=$0 && !state.busy}
+        } isTargeted:{state.drop=$0 && !state.busy && !state.updating && !state.guide.visible && !state.editingFiles}
         .ignoresSafeArea()
     }
 }
@@ -401,7 +851,8 @@ private struct Panel:View {
     view.sizingOptions=[]
     view.frame=box
     let win=NSWindow(contentRect:box,styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
-    win.title="AnimalDuo 转译助手 1.4.2"
+    let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+    win.title="AnimalDuo 转译助手 "+version
     win.titlebarAppearsTransparent=true
     win.titleVisibility = .hidden
     win.isMovableByWindowBackground=true
@@ -423,18 +874,31 @@ private struct Panel:View {
         let menu=NSMenu()
         let root=NSMenuItem()
         bar.addItem(root);root.submenu=menu
+        let update=menu.addItem(withTitle:"检查更新…",action:#selector(checkUpdates),keyEquivalent:"u")
+        update.target=self
+        let guide=menu.addItem(withTitle:"安装向导…",action:#selector(showGuide),keyEquivalent:",")
+        guide.target=self
+        menu.addItem(.separator())
         menu.addItem(withTitle:"隐藏转译助手",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
         menu.addItem(withTitle:"退出转译助手",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         NSApp.mainMenu=bar
         win.center();win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
     }
+    @objc func checkUpdates() {
+        guard !model.updating else {return}
+        panel?.makeKeyAndOrderFront(nil)
+        model.updates.check()
+    }
+    @objc func showGuide() {if !model.updating {model.inspect()}}
+    func applicationDidBecomeActive(_ notification:Notification) { model.recheckOnReturn() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        if model.updating {return .terminateCancel}
         if model.busy {
             let alert=NSAlert()
-            alert.messageText="正在处理本地文件"
-            alert.informativeText="可以先最小化窗口，完成后再退出。"
+            alert.messageText=model.guide.downloading ? "正在安装 Metal 工具链" : "正在处理本地文件"
+            alert.informativeText=model.guide.downloading ? "等安装结束，或在安装向导中取消下载后再退出。" : "可以先最小化窗口，完成后再退出。"
             alert.runModal()
             return .terminateCancel
         }
