@@ -4,22 +4,22 @@
 
 AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开源项目，将实时地图、背包、DIY、岛民管理和存档工具整合到触控界面。
 
-**AnimalDuo 1.4.3** 为 Mac 转译助手带来 DMG 拖放安装、组件安装向导和一键更新。游戏应用仍为 **3.0.86**，适配游戏 **3.0.3**。
+**AnimalDuo 1.4.4** 在 Mac 安装窗口加入了离线《首次打开指引》。安装和后续应用内更新共用同一个 DMG。游戏应用仍为 **3.0.86**，适配游戏 **3.0.3**。
 
 项目基于 [nxnative](https://github.com/seedds/nxnative)，沿用源自 [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) 的原生执行方案，并集成 [Eden Duo Companions](https://github.com/igawa6/eden-duo-companions)。游戏代码经适配后在 Apple 芯片上执行，图形接口转换为 Metal。
 
 ## 下载转译助手
 
-> Mac 和 Windows 转译助手均已更新至 1.4.3。用 1.4.2 生成的 Mac 应用和 IPA 无需重建。[1.4.3 更新说明](RELEASES/1.4.3.md)
+> Mac 用户从 1.4.3 升级需手动安装一次。Windows 预览版继续使用 1.4.3。已生成的应用和 IPA 无需重建。[1.4.4 更新说明](RELEASES/1.4.4.md)
 
 | 选择下载 | 可生成的文件 | 环境要求 |
 | --- | --- | --- |
-| [Mac 1.4.3（DMG）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) | Mac 原生应用 `.app` 或 iPhone / iPad 未签名 `.ipa` | Apple 芯片，助手界面要求 macOS 14+。生成和运行 Mac 游戏要求 macOS 27+，编译另需对应 SDK 和 Metal 工具链。[Mac 使用说明](desktop/Mac/README.txt) |
-| [Windows x64 预览版 1.4.3（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
+| [Mac 1.4.4（DMG）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg) | Mac 原生应用 `.app` 或 iPhone / iPad 未签名 `.ipa` | Apple 芯片，助手界面要求 macOS 14+。生成和运行 Mac 游戏要求 macOS 27+，编译另需对应 SDK 和 Metal 工具链。[Mac 使用说明](desktop/Mac/README.txt) |
+| [Windows x64 预览版 1.4.3（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
 
 ### 在 Mac 上开始
 
-1. 打开 DMG（约 60.5 MB），把「AnimalDuo 转译助手」拖到「应用程序」。复制完成后推出磁盘映像，从「应用程序」启动助手。安装后约占 155 MB，已内置 Python 和 .NET 运行时。
+1. 打开 DMG（约 61.2 MB），双击左下方的**绿皮书**可查看《首次打开指引》。把「AnimalDuo 转译助手」拖到「应用程序」，复制完成后推出磁盘映像，再从「应用程序」启动助手。安装后约占 155 MB，已内置 Python 和 .NET 运行时。
 2. 打开**安装向导**检查 Xcode、平台 SDK、Metal 和字体，按照提示补齐缺少的组件。
 3. 在同一文件夹中准备自己有权使用的本体、3.0.3 更新和可选 DLC。拖入文件夹后，助手会自动查找同目录的 `prod.keys`。在**文件设置**中可另选密钥和保存位置。输出位置至少预留 **32 GiB**。
 4. 默认选择 **iPhone / iPad**，也可切换到 **Mac 原生应用**。点击「检查环境」，再生成对应文件。IPA 需自行签名安装，Mac 版完成后可直接点击「打开游戏」。
@@ -38,11 +38,11 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 
 **Windows** 点击版本号或按 **Ctrl+U**，确认后会下载新版 ZIP，验证包内的签名和逐文件清单，再替换并重新打开。新版启动失败会尝试恢复旧版。请保留安装目录中的所有原始文件，额外文件会阻止自动替换。
 
-**Mac** 点击顶部版本号或按 **⌘U**。有新正式版时，选择「下载并更新」，助手会下载新版 ZIP 和配套的 `.zip.sig`，验证签名后替换自身并重新打开。下载期间可以取消。签名缺失或验证失败会停止安装，新版启动失败时会尝试恢复旧版。转译和组件安装期间不能替换助手。
+**Mac** 从 1.4.3 升级到 1.4.4 需要手动安装一次。自 1.4.4 起，手动安装和自动更新共用同一个 DMG。点击顶部版本号或按 **⌘U**，有新版时选择「下载并更新」。助手从对应的源码标签读取签名，验证完整 DMG 后只读挂载，复制并检查新版，再替换自身并重新打开。下载期间可以取消。验证失败会停止安装，新版启动失败时会尝试恢复旧版。转译和组件安装期间不能替换助手。
 
 请从本机可写的文件夹启动助手。磁盘映像是只读的，无法在其中更新。如果「应用程序」需要管理员授权，可把助手放在个人目录的 `~/Applications`。
 
-更新助手不会改动已生成的游戏和存档。Mac 助手和生成的 Mac 应用采用本机临时签名，未经 Apple 公证。请把游戏、存档和密钥放在助手应用包外。公开下载不含这些文件，个人生成的应用和 IPA 请勿分发。[使用说明](desktop/README.md) · [下载校验值](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/SHA256SUMS)
+更新助手不会改动已生成的游戏和存档。Mac 助手和生成的 Mac 应用采用本机临时签名，未经 Apple 公证。请把游戏、存档和密钥放在助手应用包外。公开下载不含这些文件，个人生成的应用和 IPA 请勿分发。[使用说明](desktop/README.md) · [下载校验值](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/SHA256SUMS)
 
 ## 主要功能
 
@@ -125,9 +125,9 @@ git clone --depth 1 https://github.com/Poshandka/AnimalDuo.git
 cd AnimalDuo
 ```
 
-[下载 1.4.3 完整源码](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-1.4.3-source.zip) · [发布页及校验值](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.3)
+[下载 1.4.4 完整源码](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-1.4.4-source.zip) · [发布页及校验值](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.4)
 
-使用 `v1.4.3` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
+使用 `v1.4.4` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
 
 请自行准备匹配的游戏本体、3.0.3 更新、所需 DLC、字体和主机密钥，并放在源码目录之外。
 

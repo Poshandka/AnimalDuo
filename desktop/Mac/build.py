@@ -14,7 +14,7 @@ APP = "AnimalDuo 转译助手.app"
 ARCHIVE = "AnimalDuo-Builder-1.4-macOS-arm64.zip"
 BASE_SHA256 = "b531694c047c6efec2980b39e0e0c2b17961772edef55e5781f7ca3a27e14024"
 MAC_FILES = ("launcher.c", "pack_app.py")
-SCRIPTS = ("convert.py", "host.py", "mac_app.py", "mac_runtime.py", "mac_setup.py", "unpack_update.py", "stages.py", "pack.py", "windows_metal.py")
+SCRIPTS = ("convert.py", "host.py", "mac_app.py", "mac_runtime.py", "mac_setup.py", "stages.py", "pack.py", "windows_metal.py")
 
 
 def digest(file):
@@ -44,7 +44,7 @@ def build(base, dest, packages=None, *, runtime):
         props = plistlib.loads((c / "Info.plist").read_bytes())
         props.update(AnimalDuoUpdateKey=(DESKTOP / "Mac/UpdateKey.pub").read_text().strip(),
                      CFBundleShortVersionString=(DESKTOP / "Mac/VERSION").read_text().strip(),
-                     CFBundleVersion="23", NSRemovableVolumesUsageDescription="读取所选文件并在指定位置生成 Mac 应用或 IPA。")
+                     CFBundleVersion="24", NSRemovableVolumesUsageDescription="读取所选文件并在指定位置生成 Mac 应用或 IPA。")
         (c / "Info.plist").write_bytes(plistlib.dumps(props))
         manifest = json.loads((DESKTOP / "src/packages.json").read_bytes())
         # The empty host and the translator must use the same shader chain.
@@ -79,7 +79,8 @@ def build(base, dest, packages=None, *, runtime):
         (tools / "packages.json").write_text(json.dumps(manifest, indent=2) + "\n")
         shutil.copyfile(DESKTOP / "Mac/README.txt", resources / "README.txt")
         shutil.copyfile(DESKTOP / "NOTICES.txt", resources / "NOTICES.txt")
-        for name in ("Mac/Main.swift", "Mac/Guide.swift", "Mac/Updates.swift", "Mac/Upgrade.swift", "Mac/UpdateKey.pub", "Mac/runtime.py", "Mac/build.py", "Mac/LibHac-LICENSE.txt", "Mac/VERSION", "Windows/Program.cs", "Windows/AnimalDuo.csproj"):
+        for name in ("Mac/Main.swift", "Mac/Guide.swift", "Mac/Updates.swift", "Mac/Upgrade.swift", "Mac/UpdateKey.pub", "Mac/runtime.py", "Mac/build.py", "Mac/LibHac-LICENSE.txt", "Mac/VERSION", "Windows/Program.cs", "Windows/AnimalDuo.csproj",
+                     "Windows/Island.cs", "Windows/Package.cs", "Windows/Updates.cs", "Windows/Install.cs", "Windows/UpdateKey.pub"):
             shutil.copyfile(DESKTOP / name, sources / name)
         shutil.copyfile(DESKTOP / "Island/Sketch.swift", resources / "sources/Island/Sketch.swift")
         shutil.copyfile(DESKTOP / "Island/theme.json", resources / "Island/theme.json")

@@ -8,21 +8,21 @@
 
 AnimalDuo 公开的是《集合啦！动物森友会》3.0.3 的 Apple 移植增强源码。游戏代码通过宿主原生执行，图形接口由 Metal 实现，iPad 竖屏副屏使用 Eden Duo 的动森模块。
 
-**AnimalDuo 1.4.3** 对应应用构建 **3.0.86** 和游戏 **3.0.3**。 [1.4.3 更新说明](../RELEASES/1.4.3.md)
+**AnimalDuo 1.4.4** 对应应用构建 **3.0.86** 和游戏 **3.0.3**。 [1.4.4 更新说明](../RELEASES/1.4.4.md)
 
 本仓库不提供游戏包、主机密钥、固件、玩家存档、生成的岛民模板或已签名安装包。构建时使用自己的匹配资源，所有提取文件和输出都应放在源码目录之外。
 
 ### 安装与更新 Mac 转译助手
 
-下载并打开 [Mac 助手 1.4.3 的 DMG](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg)。将「AnimalDuo 转译助手」拖到「应用程序」，等复制完成后推出磁盘映像，再打开已安装的助手。若「应用程序」不可写，可改用个人目录的 `~/Applications`。
+下载并打开 [Mac 助手 1.4.4 的 DMG](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg)。将「AnimalDuo 转译助手」拖到「应用程序」，等复制完成后推出磁盘映像，再打开已安装的助手。若「应用程序」不可写，可改用个人目录的 `~/Applications`。
 
 打开「安装向导」检查 Xcode、SDK、Metal 和字体。助手默认选择「iPhone / iPad」，可在「文件设置」中更改密钥与输出位置。
 
-以后可按 ⌘U 或点击版本号查看新版。确认后，助手会自动下载 ZIP 和配套的 `.zip.sig`，验证签名后原位替换并重新打开。手动安装只需 DMG，可用发布页的 SHA256SUMS 核对文件。将个人材料保存在应用包外。
+从 1.4.3 升级到 1.4.4 时请手动安装一次。在 1.4.4 的安装窗口双击左下方的绿皮书，可以离线查看《首次打开指引》。若系统阻止打开助手，请先核对具体提示和安装包来源，再参考 [Apple 安全说明](https://support.apple.com/zh-cn/102445)。自 1.4.4 起，按 ⌘U 或点击版本号查看新版。确认后，助手从对应源码标签读取签名，下载与手动安装相同的 DMG。验签通过后只读挂载，复制助手并推出映像，再校验应用、原位替换和重新打开。下载页只需提供一个 Mac 安装包。手动安装时可用 SHA256SUMS 核对下载文件。请把个人材料保存在应用包外。
 
 ### Windows 转译助手
 
-从 [Windows 1.4.3 预览版 ZIP](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) 手动升级到新文件夹。启动 `AnimalDuo.exe`，按「安装向导」检查 Metal 和字体，拖入文件夹，用「文件设置」调整路径，再检查环境、生成完整 IPA。Windows 仅提供移动端输出。
+从 [Windows 1.4.3 预览版 ZIP](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) 手动升级到新文件夹。启动 `AnimalDuo.exe`，按「安装向导」检查 Metal 和字体，拖入文件夹，用「文件设置」调整路径，再检查环境、生成完整 IPA。Windows 仅提供移动端输出。
 
 后续点击版本号或按 Ctrl+U 查找新版。确认后自动下载同一份 ZIP，验证包内签名与清单并替换助手。请将助手放在可写目录中，保留原始文件，个人材料放在其他位置。
 

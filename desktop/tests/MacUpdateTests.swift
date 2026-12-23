@@ -6,7 +6,7 @@ import Foundation
         let repo="https://github.com/Poshandka/AnimalDuo"
         func decode(_ tag:String="v1.4.4",local:String="1.4.3",draft:Bool=false,beta:Bool=false,asset:String?=nil,name:String?=nil,status:Int=200,uploaded:Bool=true)->UpdateResult {
             let bare=tag.hasPrefix("v") ? String(tag.dropFirst()):tag
-            let file=name ?? "AnimalDuo-Builder-\(bare)-macOS-arm64.zip"
+            let file=name ?? "AnimalDuo-Builder-\(bare)-macOS-arm64.dmg"
             let url=asset ?? "\(repo)/releases/download/\(tag)/\(file)"
             let fields:[String:Any]=["tag_name":tag,"prerelease":beta,"draft":draft,"assets":[["name":file,"browser_download_url":url,"state":uploaded ? "uploaded":"new"]],"body":"## Test\nhttps://invalid.test/ignored\n- **可用的版本更新说明**"]
             let data=try! JSONSerialization.data(withJSONObject:fields)
@@ -21,9 +21,13 @@ import Foundation
         if case .new(let version,let page,let link,let excerpt)=known {
             expect(version=="1.4.4")
             expect(page.absoluteString=="https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.4")
-            expect(link?.absoluteString=="https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.zip")
+            expect(link?.absoluteString=="https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg")
             expect(excerpt=="可用的版本更新说明")
         } else {fatalError("New release missing")}
+        expect(BuilderRelease.signature(tag:"v1.4.4")?.absoluteString=="https://raw.githubusercontent.com/Poshandka/AnimalDuo/refs/tags/v1.4.4/desktop/Mac/updates/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg.sig")
+        expect(BuilderRelease.signature(tag:"v1.4.4/../../main")==nil)
+        expect(noDownload(decode(name:"AnimalDuo-Builder-1.4.4-macOS-arm64.zip")))
+        expect(noDownload(decode(name:"AnimalDuo-Builder-1.4.4-macOS-arm64.dmg.sig")))
         expect(canDownload(decode("v1.4.10")))
         expect(canDownload(decode("1.10")))
         expect(canDownload(decode("2.0")))
@@ -35,7 +39,7 @@ import Foundation
         expect(fails(decode(beta:true)))
         for code in [403,429,404,500,301] {expect(fails(decode(status:code)))}
         expect(fails(BuilderRelease.evaluate(Data("invalid".utf8),status:200,current:"1.4.3")))
-        expect(noDownload(decode(asset:"https://example.org/test.zip")))
+        expect(noDownload(decode(asset:"https://example.org/test.dmg")))
         expect(noDownload(decode(name:"AnimalDuo-Builder-1.4.4-Windows-x64-Preview.zip")))
         expect(noDownload(decode(uploaded:false)))
         let root=BuilderRelease.releases.absoluteString+"/tag/"
@@ -45,8 +49,8 @@ import Foundation
         expect(BuilderRelease.redirected(URL(string:root+"v1.4.3"),status:503,current:"1.4.3")==nil)
         if case .ahead=BuilderRelease.redirected(URL(string:root+"v1.4.2"),status:200,current:"1.4.3"){count+=1}else{fatalError("fallback downgrade")}
         if case .current=BuilderRelease.redirected(URL(string:root+"v1.4.3"),status:200,current:"1.4.3"){count+=1}else{fatalError("fallback equal")}
-        if case .new(_,_,let zip?,_)=BuilderRelease.redirected(URL(string:root+"v1.5.2"),status:200,current:"1.4.3"){
-            expect(zip.absoluteString==repo+"/releases/download/v1.5.2/AnimalDuo-Builder-1.5.2-macOS-arm64.zip")
+        if case .new(_,_,let image?,_)=BuilderRelease.redirected(URL(string:root+"v1.5.2"),status:200,current:"1.4.3"){
+            expect(image.absoluteString==repo+"/releases/download/v1.5.2/AnimalDuo-Builder-1.5.2-macOS-arm64.dmg")
         }else{fatalError("fallback new")}
         print("Update policy checks passed",count)
         if CommandLine.arguments.contains("--live") {
@@ -56,4 +60,3 @@ import Foundation
         }
     }
 }
-

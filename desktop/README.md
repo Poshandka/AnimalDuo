@@ -1,10 +1,10 @@
 # AnimalDuo Builder
 
-The **Mac builder 1.4.3** includes a private Python interpreter, its packages, the .NET 10 runtime, the prebuilt reader, SPIRV-Cross and zstd. The Windows x64 preview is also at 1.4.3. Both generate app build 3.0.86 for game version 3.0.3. Existing 1.4.2 outputs do not need rebuilding for this packaging change.
+The **Mac builder 1.4.4** includes a private Python interpreter, its packages, the .NET 10 runtime, the prebuilt reader, SPIRV-Cross and zstd. The Windows x64 preview remains at 1.4.3. Both generate app build 3.0.86 for game version 3.0.3. Existing 1.4.2 and 1.4.3 outputs do not need rebuilding for this packaging change.
 
-[Mac 1.4.3 DMG](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) · [Windows x64 1.4.3 preview (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip)
+[Mac 1.4.4 DMG](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg) · [Windows x64 1.4.3 preview (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip)
 
-[SHA-256](SHA256SUMS) · [Release notes](../RELEASES/1.4.3.md)
+[SHA-256](SHA256SUMS) · [Release notes](../RELEASES/1.4.4.md)
 
 **Install the Mac builder from the DMG.** Open the disk image and drag **AnimalDuo 转译助手** to **Applications**. Eject the image, then launch the installed copy. The disk image is read-only. Updates require write access to the containing folder, so use `~/Applications` if necessary.
 
@@ -28,22 +28,25 @@ The Mac builder is maintained by Poshanka. Its footer opens the [AnimalDuo repos
 
 Click the version badge or press ⌘U to check the public GitHub release API. If the API is unavailable, the builder can follow the official latest-release redirect. Choose **下载并更新** to download, verify, replace and reopen this copy of the builder. The check never sends local files, paths or credentials. Select inputs again after restarting. Keep inputs, saves and generated apps outside the builder bundle.
 
-The updater fetches an archive and its detached Ed25519 signature from the same stable release. You only need the DMG for a manual install.
+Starting with the 1.4.4 Mac builder, manual installs and updates use the same DMG. Double-click the green book in the Finder window for the offline first-open guide. The guide stays on the disk image. Install 1.4.4 once by hand when coming from 1.4.3. When only a DMG is published, the older client can link to the release page but cannot perform the replacement.
 
-To check the DMG, run `shasum -a 256 AnimalDuo-Builder-1.4.3-macOS-arm64.dmg` in your download folder. Compare the result with the DMG entry in [SHA256SUMS](SHA256SUMS).
+To check the DMG, run `shasum -a 256 AnimalDuo-Builder-1.4.4-macOS-arm64.dmg` in your download folder. Compare the result with the DMG entry in [SHA256SUMS](SHA256SUMS).
 
-The updater verifies the signature before extraction, checks the app identity, version, minimum OS and code signature, then swaps the staged app with the original on the same volume. It attempts to restore the original if launch fails. Updates are blocked while building or installing components. Use the release page for a manual download if the volume is read-only, lacks atomic exchange support or the signature is missing.
+The updater retrieves the detached Ed25519 signature from the matching source tag, verifies the complete DMG before mounting it read-only, copies the app, ejects the image, checks the app identity, version, minimum OS and code signature, then swaps the staged app with the original on the same volume. It attempts to restore the original if launch fails. Updates are blocked while building or installing components. Use the release page for a manual download if the volume is read-only, lacks atomic exchange support or the signature is missing.
 
 ### Signing a Mac builder update
 
-Keep the exact public key in `Mac/UpdateKey.pub` across releases. The maintainer's signing tool is separate from the distributed builder. Run it on the signing Mac with its existing login Keychain item. Review the resource-free ZIP and checksum before signing. Never sign a game output or upload the signing key. From `desktop/Mac`, use the following commands with an external build directory.
+Keep the public key in `Mac/UpdateKey.pub` across releases. From `desktop/Mac`, use an external build directory, a fresh release directory, the clean app produced by `build.py` and a Python environment with `dmgbuild==2.0.0` and `reportlab==4.4.9`. The packaging tool uses the Mac system Heiti SC fonts, regenerates the Finder layout and illustrated PDF, and checks the app, book icon and disk image. Review the DMG and its contents before signing. Never sign game output or publish the signing key.
 
 ```sh
+VERSION=$(cat VERSION)
+python3 installer/package.py "$BUILT_APP" "$RELEASE_DIR"
+DMG="$RELEASE_DIR/AnimalDuo-Builder-$VERSION-macOS-arm64.dmg"
 xcrun swiftc -O -module-cache-path "$CLANG_MODULE_CACHE_PATH" SignUpdate.swift -o "$BUILD_DIR/animalduo-sign-update"
-"$BUILD_DIR/animalduo-sign-update" sign "$RELEASE_DIR/AnimalDuo-Builder-$VERSION-macOS-arm64.zip"
+"$BUILD_DIR/animalduo-sign-update" sign "$DMG" "$PWD/updates"
 ```
 
-Package the exact app from the signed ZIP in `AnimalDuo-Builder-VERSION-macOS-arm64.dmg` with an Applications shortcut. Mount the image read-only, copy the app, eject the image, and compare all file contents and executable bits with the signed ZIP. Publish the DMG, `AnimalDuo-Builder-VERSION-macOS-arm64.zip`, its `.zip.sig`, the source archive and `SHA256SUMS` together under the matching stable version tag. The detached signature applies only to the ZIP. A missing private key requires manual distribution of a new trust anchor. Use `init` only to bootstrap a separate project before shipping its first trusted build.
+The maintainer tool uses the existing signing Mac’s login Keychain. Include `desktop/Mac/updates/AnimalDuo-Builder-VERSION-macOS-arm64.dmg.sig` in the source commit **before** creating the matching `vVERSION` tag. This is a public signature. The updater reads it from the tag on `raw.githubusercontent.com`. Upload only the unchanged DMG as the Mac download. Keep the signature and Mac ZIP out of the release assets. If the DMG changes, generate and verify a fresh signature before tagging. If the signature is unavailable or mismatched, automatic replacement stops. Private signing material and the signer executable stay off GitHub.
 
 ## Mac setup assistant
 
@@ -79,7 +82,7 @@ Omit `--download` to use the pinned archives already in the cache. The .NET buil
 ## Before you start
 
 - **Windows 10/11 x64**. Extract the entire archive. Keep `AnimalDuo.exe`, `Island` and `tools` together. The bundle includes private copies of Python, .NET Desktop and SPIRV-Cross. Install [Metal Developer Tools for Windows](https://developer.apple.com/metal/tools/) separately. Use **安装向导** to select the folder containing `metal.exe` and `metallib.exe` and, if needed, a TTF or TTC font. The choices last for this session. A Windows user can run the builder without a Mac. End-to-end conversion on Windows is still experimental.
-- **Apple Silicon, macOS 14+**. The desktop app is ad hoc signed and has no Apple notarization. Install Xcode and the Metal toolchain. The 1.4.3 Mac package runs its own bundled tools and does not require Homebrew, pip, a separate Python installation or a .NET SDK. Keep its app bundle intact. If verification reports a damaged runtime, unpack a clean copy. The installed Xcode and SDK may require a newer OS than the desktop UI.
+- **Apple Silicon, macOS 14+**. The desktop app is ad hoc signed and has no Apple notarization. Install Xcode and the Metal toolchain. The 1.4.4 Mac package runs its own bundled tools and does not require Homebrew, pip, a separate Python installation or a .NET SDK. Keep its app bundle intact. If verification reports a damaged runtime, unpack a clean copy. The installed Xcode and SDK may require a newer OS than the desktop UI.
 - Use only your own authorized inputs. These downloads contain no game files, game icons, private resident templates, saves, console keys, signing credentials or Apple SDKs. Keep all private files outside the project and the installed builder.
 
 ## Build on your computer
@@ -117,8 +120,12 @@ xcrun swiftc -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -O
 xcrun swiftc -parse-as-library Mac/Updates.swift tests/MacUpdateTests.swift -o build/UpdateTests
 build/UpdateTests
 xcrun swiftc -parse-as-library Mac/Updates.swift Mac/Upgrade.swift tests/MacUpgradeTests.swift -o build/UpgradeTests
-# Use a previously verified ZIP with a matching .zip.sig beside it, an unpacked copy and an empty scratch directory.
-build/UpgradeTests "$BUILDER_ZIP" "$UNPACKED_APP" "$SCRATCH_DIR"
+# Use a separate scratch directory. The transfer test launches and closes its own copy.
+VERSION=$(cat Mac/VERSION)
+SIG="Mac/updates/AnimalDuo-Builder-$VERSION-macOS-arm64.dmg.sig"
+build/UpgradeTests "$DMG" "$SIG" "$BUILT_APP" "$SCRATCH_DIR"
+xcrun swiftc -parse-as-library Mac/Updates.swift Mac/Upgrade.swift tests/MacDMGTransferTests.swift -o build/TransferTests
+build/TransferTests "$VERSION" "$DMG" "$SIG" "$PREVIOUS_APP" "$SCRATCH_DIR"
 xcrun swiftc -parse-as-library Island/IconBuild.swift Island/Sketch.swift -o build/IconBuild
 build/IconBuild "$PWD"
 iconutil -c icns temp/Helper.iconset -o build/Helper.icns

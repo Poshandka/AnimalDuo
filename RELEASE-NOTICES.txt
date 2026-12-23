@@ -9,3 +9,5 @@ AnimalDuo 1.4.1. The Mac desktop builder adds a native Apple Silicon target, loc
 AnimalDuo 1.4.2. Application 3.0.86 rebuilds the offline shader libraries, corrects sampled texture and encoder types, bounds upload staging and accelerates memory pool retirement. The desktop tools require a matching empty iOS host.
 
 AnimalDuo 1.4.3. Mac builder build 23 adds DMG installation, bundled tools, setup guidance, a simplified interface and opt-in signed updates. The game host remains at 3.0.86. The Windows x64 preview adds matching file settings, an installation guide, live progress, links and user-confirmed updates with a signed manifest inside the ZIP. Both verification keys are public. Private signing keys stay outside the source and distribution. See desktop/NOTICES.txt for bundled runtime notices.
+
+AnimalDuo 1.4.4. Mac builder build 24 uses one DMG for manual installation and in-app updates. It adds an offline first-open guide and verifies the DMG against the public signature in the source tag. Windows remains at 1.4.3 and the game host remains at 3.0.86.

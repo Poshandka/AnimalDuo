@@ -26,10 +26,17 @@ struct BuilderRelease: Decodable {
         return values.count == 2 ? values+[0] : values
     }
 
-    static func archive(tag:String)->URL? {
+    static func image(tag:String)->URL? {
         guard numbers(tag) != nil else {return nil}
         let version=tag.hasPrefix("v") ? String(tag.dropFirst()):tag
-        return URL(string:repository+"/releases/download/\(tag)/AnimalDuo-Builder-\(version)-macOS-arm64.zip")
+        return URL(string:repository+"/releases/download/\(tag)/AnimalDuo-Builder-\(version)-macOS-arm64.dmg")
+    }
+
+    // Pin the signature to the same immutable version path as the release.
+    // It belongs in the tagged source tree, never in the list of release assets.
+    static func signature(tag:String)->URL? {
+        guard let file=image(tag:tag)?.lastPathComponent else {return nil}
+        return URL(string:"https://raw.githubusercontent.com/Poshandka/AnimalDuo/refs/tags/\(tag)/desktop/Mac/updates/\(file).sig")
     }
 
     var excerpt:String {
@@ -62,7 +69,7 @@ struct BuilderRelease: Decodable {
         let page=URL(string:repository+"/releases/tag/"+tag)!
         if local==remote {return .current(version,page)}
         if remote.lexicographicallyPrecedes(local) {return .ahead(version,page)}
-        guard let download=archive(tag:tag) else {return .failure("发布版本无效。")}
+        guard let download=image(tag:tag) else {return .failure("发布版本无效。")}
         let hasMac=release.assets.contains{$0.state=="uploaded" && $0.name==download.lastPathComponent && $0.browser_download_url==download.absoluteString}
         return .new(version,page,hasMac ? download:nil,release.excerpt)
     }
@@ -78,8 +85,8 @@ struct BuilderRelease: Decodable {
         let version=tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         if local==remote {return .current(version,url)}
         if remote.lexicographicallyPrecedes(local) {return .ahead(version,url)}
-        // The installer requests a valid detached signature before downloading the ZIP.
-        return .new(version,url,archive(tag:tag),"")
+        // The installer requests a valid detached signature from the matching source tag before downloading the DMG.
+        return .new(version,url,image(tag:tag),"")
     }
 
     static func latest(current:String) async -> UpdateResult {
