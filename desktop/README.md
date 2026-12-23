@@ -1,12 +1,12 @@
 # AnimalDuo Builder
 
-The **Mac builder 1.4.3** includes a private Python interpreter, its packages, the .NET 10 runtime, the prebuilt reader, SPIRV-Cross and zstd. Windows remains at 1.4.2. Both generate app build 3.0.86 for game version 3.0.3. Existing 1.4.2 outputs do not need rebuilding for this packaging change.
+The **Mac builder 1.4.3** includes a private Python interpreter, its packages, the .NET 10 runtime, the prebuilt reader, SPIRV-Cross and zstd. The Windows x64 preview is also at 1.4.3. Both generate app build 3.0.86 for game version 3.0.3. Existing 1.4.2 outputs do not need rebuilding for this packaging change.
 
-[Mac 1.4.3 DMG](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) · [Windows x64 1.4.2 preview (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip)
+[Mac 1.4.3 DMG](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) · [Windows x64 1.4.3 preview (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip)
 
 [SHA-256](SHA256SUMS) · [Release notes](../RELEASES/1.4.3.md)
 
-**Install 1.4.3 from the DMG.** Open the disk image and drag **AnimalDuo 转译助手** to **Applications**. Eject the image, then launch the installed copy. The disk image is read-only. Updates require write access to the containing folder, so use `~/Applications` if necessary.
+**Install the Mac builder from the DMG.** Open the disk image and drag **AnimalDuo 转译助手** to **Applications**. Eject the image, then launch the installed copy. The disk image is read-only. Updates require write access to the containing folder, so use `~/Applications` if necessary.
 
 [Mac 中文说明](Mac/README.txt) · [Windows 中文说明](Windows/README.txt)
 
@@ -78,7 +78,7 @@ Omit `--download` to use the pinned archives already in the cache. The .NET buil
 
 ## Before you start
 
-- **Windows 10/11 x64**. Extract the entire archive. Keep `AnimalDuo.exe`, `Island` and `tools` together. The bundle includes private copies of Python, .NET Desktop and SPIRV-Cross. Install [Metal Developer Tools for Windows](https://developer.apple.com/metal/tools/) separately. If detection fails, set `ANIMALDUO_METAL_BIN` to the folder containing `metal.exe` and `metallib.exe` and restart the app. A Windows user can run the builder without a Mac. End-to-end conversion on Windows is still experimental.
+- **Windows 10/11 x64**. Extract the entire archive. Keep `AnimalDuo.exe`, `Island` and `tools` together. The bundle includes private copies of Python, .NET Desktop and SPIRV-Cross. Install [Metal Developer Tools for Windows](https://developer.apple.com/metal/tools/) separately. Use **安装向导** to select the folder containing `metal.exe` and `metallib.exe` and, if needed, a TTF or TTC font. The choices last for this session. A Windows user can run the builder without a Mac. End-to-end conversion on Windows is still experimental.
 - **Apple Silicon, macOS 14+**. The desktop app is ad hoc signed and has no Apple notarization. Install Xcode and the Metal toolchain. The 1.4.3 Mac package runs its own bundled tools and does not require Homebrew, pip, a separate Python installation or a .NET SDK. Keep its app bundle intact. If verification reports a damaged runtime, unpack a clean copy. The installed Xcode and SDK may require a newer OS than the desktop UI.
 - Use only your own authorized inputs. These downloads contain no game files, game icons, private resident templates, saves, console keys, signing credentials or Apple SDKs. Keep all private files outside the project and the installed builder.
 
@@ -86,9 +86,17 @@ Omit `--download` to use the pinned archives already in the cache. The .NET buil
 
 1. Compare the download's SHA-256 against [the pinned digests](SHA256SUMS). Use `Get-FileHash` in PowerShell or `shasum -a 256` in Terminal.
 2. Put your base game, matching **3.0.3** update (`v2228224`) and optional DLC in one folder. Use standard NSP or XCI inputs. Extract ordinary archives first.
-3. On Mac, choose the target, then click the dashed area or drop a game folder onto it. The builder looks for your local key file in that folder. Open **文件设置** to change the key file or destination. On Windows, use the three file selectors. Allow **at least 32 GiB free** at the destination. Prefer APFS on Mac and a short local path on NTFS or exFAT on Windows.
+3. On Mac, choose the target, then click the dashed area or drop a game folder onto it. The builder looks for your local key file in that folder. Open **文件设置** to change the key file or destination. Windows uses the same drop area and file settings. Allow **at least 32 GiB free** at the destination. Prefer APFS on Mac and a short local path on NTFS or exFAT on Windows.
 4. Run **检查环境**. Choose **生成 Mac 应用** or **生成完整 IPA** and keep the computer awake. Existing outputs are preserved with numbered filenames.
 5. Back up the existing save before launching the native app or installing the IPA. Sign the IPA separately with a tool that supports large files. Both outputs contain your private content. Keep them off GitHub, including in bug reports.
+
+## Windows updates
+
+Extract 1.4.3 into a fresh local folder. The installation and its parent must be writable. Keep at least 1 GiB free and store inputs and outputs elsewhere. From this version onward, click the version or use **Ctrl+U**. An update needs a newer stable GitHub release with an exact `AnimalDuo-Builder-X.Y.Z-Windows-x64-Preview.zip` asset. The Windows client asks for confirmation before downloading it.
+
+The app verifies `SHA256SUMS.txt` with the P-256 public key embedded at build time, then verifies the exact file set and all SHA-256 digests. The manifest and its signature (`SHA256SUMS.sig`) live inside the same ZIP. A separate worker replaces the directory after the app exits, waits for the new window and attempts to restore the old version on failure. Extra files or modified files block an upgrade. Install manually in a new folder if the check fails. This update signature is independent of Authenticode.
+
+For maintainers, compile `Windows/SignUpdate.swift` locally on a Mac. From `Windows` use `sign /path/to/SHA256SUMS.txt` with the existing login keychain entry. The UTF-8 manifest uses LF and one lowercase SHA-256 digest, two spaces and an install-relative path per line. Include every file except the manifest and signature, including `builder.json` with ID `AnimalDuo.Windows.x64` and the exact version. Store regular files under `AnimalDuo/` with no directory entries. The signer checks the pinned public key. Never ship a private key or upload it to a runner.
 
 ## Source and verification
 
@@ -119,7 +127,9 @@ iconutil -c icns temp/Helper.iconset -o build/Helper.icns
 On Windows, run the archive test from PowerShell 7. It checks the pinned archive, its file manifest, the blank host, Python modules, native .NET components, SPIRV-Cross and the main window. It needs no game files or Metal SDK. It opens and closes only its own temporary copy.
 
 ```powershell
-./tests/windows_smoke.ps1 -Archive C:\Downloads\AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip
+./tests/windows_smoke.ps1 -Archive C:\Downloads\AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip
 ```
+
+With the .NET 10 SDK, run `dotnet run --project tests/updates/Probe.csproj -- <ZIP> 1.4.3` to exercise signed extraction and rejection cases. On Windows, run `./tests/windows_update.ps1 -Archive <ZIP> -Screens <folder>` for the three views, a live process upgrade and a failed-launch rollback. The fixtures use a temporary key and carry no player inputs.
 
 For the Apple-only host build, start with the supplied engine source, `make_host.py` and `src` in a separate working directory. See [component notices](NOTICES.txt) for layout, licenses and dependencies. Keep the desktop release downloads, unpacked engine and generated files out of Git.

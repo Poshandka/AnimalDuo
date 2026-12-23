@@ -12,19 +12,25 @@ The project builds on **nxnative**, using the native-execution approach originat
 
 ## Desktop Builder
 
-> This release updates the Mac builder only. Apps and IPAs built with 1.4.2 require no rebuild.
+> Both desktop builders are now at 1.4.3. Apps and IPAs built with 1.4.2 require no rebuild.
 
 | Download | Output | Requirements |
 | --- | --- | --- |
 | [Apple Silicon Mac 1.4.3 (DMG)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) | Native Mac `.app` or unsigned mobile `.ipa` | Builder UI on macOS 14+. Native game on macOS 27+. Building the Mac app also requires the macOS 27 SDK, Metal and [build dependencies](desktop/README.md). |
-| [Windows x64 preview 1.4.2 (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip) | Unsigned mobile `.ipa` | Windows 10/11 x64 and [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). Full conversion on Windows remains experimental. |
+| [Windows x64 preview 1.4.3 (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) | Unsigned mobile `.ipa` | Windows 10/11 x64 and [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). Full conversion on Windows remains experimental. |
+
+**On Mac**
 
 1. Open the DMG (about 60.5 MB) and drag **AnimalDuo 转译助手** to **Applications**. Eject the disk image and launch the installed copy. The builder takes about 155 MB and includes Python and the .NET runtime.
 2. Open **安装向导** to check Xcode, platform SDKs, Metal and fonts. Follow the prompts for any missing tools.
 3. Drop a folder with your authorized base game, matching 3.0.3 update and optional DLC. Open **文件设置** to override the detected local key file or destination. Reserve **32 GiB** for output.
 4. The builder starts with **iPhone / iPad** selected. Choose the native Mac target if needed, then check the environment and build. Sign the IPA separately for iOS 26 or iPadOS 26 and later.
 
-**Future updates.** Click the version badge or press **⌘U**. Confirm **下载并更新** to download the newer ZIP and its matching `.zip.sig`, verify the archive, replace the builder and reopen it. Updates require a writable local folder. If the system Applications folder requires administrator access, use `~/Applications`. The updater stops on verification failure and attempts to restore the previous version if launch fails. The Mac apps are ad hoc signed and have no Apple notarization.
+**On Windows** extract the entire ZIP to a new writable folder and open `AnimalDuo.exe`. Use **安装向导** to locate the Metal tools and choose a local font. Drop your game folder, adjust **文件设置**, check the environment and generate an unsigned IPA. Allow 32 GiB free. Sign the IPA separately.
+
+**Windows updates** require one manual installation from 1.4.2. For later stable versions, click the version badge or press **Ctrl+U**. Confirm the download to verify the signed file manifest inside the ZIP, replace the builder and reopen it. Modified or extra files stop replacement. A failed launch triggers a rollback attempt.
+
+**Mac updates.** Click the version badge or press **⌘U**. Confirm **下载并更新** to download the newer ZIP and its matching `.zip.sig`, verify the archive, replace the builder and reopen it. Updates require a writable local folder. If the system Applications folder requires administrator access, use `~/Applications`. The updater stops on verification failure and attempts to restore the previous version if launch fails. The Mac apps are ad hoc signed and have no Apple notarization.
 
 Keep games, keys and saves outside the builder bundle. Public downloads exclude these files. Keep generated apps and IPAs private. [Setup](desktop/README.md) · [Checksums](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/SHA256SUMS)
 

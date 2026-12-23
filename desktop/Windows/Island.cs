@@ -11,7 +11,7 @@ internal static class Island {
         var path=Path.Combine(AppContext.BaseDirectory,"Island","theme.json");
         scenes=JsonSerializer.Deserialize<Dictionary<string,Paint[]>>(File.ReadAllBytes(path))
             ?? throw new InvalidDataException();
-        foreach (string key in new[]{"backdrop","folder","key","parcel","shoot","glass","plane","chevron","warning","ok","note"})
+        foreach (string key in new[]{"macBackdrop","signature","journal","repository","folder","key","parcel","shoot","glass","plane","chevron","warning","ok","note"})
             if(!scenes.ContainsKey(key)) throw new InvalidDataException();
     }
     public static Color Ink(string value) {
@@ -65,7 +65,7 @@ internal static class Island {
         var art=new Bitmap(1408,1156,PixelFormat.Format32bppPArgb);
         using var g=Graphics.FromImage(art);
         Configure(g,2,2);
-        Draw(g,"backdrop",0,0);
+        Draw(g,"macBackdrop",0,0);
         return art;
     }
     public static GraphicsPath Pill(float x,float y,float w,float h,float r) {
@@ -94,14 +94,14 @@ internal static class Island {
 
 // Owner drawing keeps Tab navigation, keyboard activation and screen-reader button roles.
 internal sealed class IslandButton : Button {
-    public enum Style { Pick, Clear, Check, Build }
+    public enum Style { Pick, Clear, Check, Build, Link, Drop, Badge }
     public readonly Style Kind;
     private readonly string Glyph;
     private bool over,down;
     public IslandButton(Style kind,string title,string glyph="") {
         Kind=kind;Text=title;Glyph=glyph;
-        SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint,true);
-        BackColor=Island.Cream;FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
+        SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.SupportsTransparentBackColor,true);
+        BackColor=Color.Transparent;FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
         UseVisualStyleBackColor=false;Cursor=Cursors.Hand;UseMnemonic=false;
         AccessibleRole=AccessibleRole.PushButton;
     }
@@ -117,41 +117,69 @@ internal sealed class IslandButton : Button {
         var parent=(Builder)Parent!;
         var scale=parent.ScaleFactor;
         float w=Width/scale,h=Height/scale;
-        var big=Kind==Style.Build || Kind==Style.Check;
-        float dy=big?4:2;
-        g.Clear(BackColor);
         Island.Configure(g,scale,scale);
-        bool highlight=(over||Focused&&ShowFocusCues)&&Enabled;
-        var (baseColor,edge,bright)=Kind switch {
-            Style.Build=>("ffda56","e4a949","ffe581"),
-            Style.Check=>("d2f2e1","acd9bd","b9edd1"),
-            Style.Clear=>("f4eccf","e2d7b9","fff2b8"),
-            _=>("d7f1df","b9e1c8","bcebd3")
-        };
-        h-=dy;
-        Island.Fill(g,edge,0,dy,w,h);
-        if(down)g.TranslateTransform(0,dy);
-        Island.Fill(g,highlight?bright:baseColor,0,0,w,h);
-        if(Kind==Style.Pick) {
-            Island.Text(g,Text,new(0,0,w-15,h),15,Island.Teal,true,true);
-            Island.Draw(g,"chevron",w*.5f+16,h*.5f-6);
-        } else if(Kind==Style.Clear) {
-            using var p=new Pen(Island.Muted,2.2f){StartCap=LineCap.Round,EndCap=LineCap.Round};
-            float x=w/2,y=h/2;
-            g.DrawLine(p,x-4,y-4,x+4,y+4);g.DrawLine(p,x-4,y+4,x+4,y-4);
+        bool hot=(over||Focused&&ShowFocusCues)&&Enabled;
+        var color=Enabled?Island.Teal:Island.Muted;
+        if(Kind==Style.Drop) {
+            Island.Fill(g,hot||parent.Dragging?"f2faed":"fffdf4",2,2,w-4,h-4,24);
+            using var border=Island.Pill(2,2,w-4,h-4,24);
+            using var line=new Pen(hot||parent.Dragging?Island.Teal:Island.Ink("9ccbb2"),1.6f){DashPattern=[4,3]};
+            g.DrawPath(line,border);
+            Island.Draw(g,"folder",w/2-29,24);
+            Island.Text(g,parent.Dragging?"松开即可导入文件夹":Text,new(22,80,w-44,32),19,Island.Cocoa,true,true);
+            Island.Text(g,AccessibleDescription??"",new(16,110,w-32,26),14,Island.Muted,false,true);
+        } else if(Kind==Style.Badge) {
+            Island.Fill(g,hot?"fff4b3":"fff9e9",0,0,w,h);
+            Island.Text(g,Text,new(0,0,w-16,h),11.5f,color,true,true);
+            using var pen=new Pen(color,1.4f){StartCap=LineCap.Round,EndCap=LineCap.Round};
+            g.DrawArc(pen,w-17,8,8,8,0,265);
+            g.DrawLines(pen,new PointF[]{new(w-14,5),new(w-11,8),new(w-14,10)});
         } else {
-            int size=Kind==Style.Build?19:16;
-            using var f=new Font("Microsoft YaHei UI",size,FontStyle.Bold,GraphicsUnit.Pixel);
-            float t=Math.Min(g.MeasureString(Text,f).Width+3,w-44);
-            float x=(w-t-36)*.5f;
-            float iconSize=Glyph=="plane"?30:Glyph=="glass"?28:26;
-            Island.Draw(g,Glyph,x,(h-iconSize)*.5f);
-            Island.Text(g,Text,new(x+36,0,t,h),size, Kind==Style.Build?Island.Cocoa:Island.Teal,true,true);
+            bool primary=Kind==Style.Build;
+            float shadow=primary?4:Kind==Style.Link?0:2;
+            if(Kind!=Style.Link){
+                h-=shadow;
+                Island.Fill(g,primary?"e4a949":"badbc6",0,shadow,w,h);
+                if(down)g.TranslateTransform(0,shadow);
+                Island.Fill(g,primary?hot?"ffe581":"ffda56":hot?"b9edd1":"d7f1df",0,0,w,h);
+            } else if(hot)Island.Fill(g,"e4f3dd",0,0,w,h);
+            float size=primary?18:Kind==Style.Clear?18:14;
+            if(primary || Glyph=="journal" || Glyph=="repository")color=primary?Island.Cocoa:Island.Muted;
+            if(Glyph.Length==0)Island.Text(g,Text,new(0,0,w,h),size,color,true,true);
+            else {
+                using var font=new Font("Microsoft YaHei UI",size,FontStyle.Bold,GraphicsUnit.Pixel);
+                float icon=primary?30:22, gap=primary?10:6;
+                float t=Math.Min(g.MeasureString(Text,font).Width+2,w-icon-gap-2);
+                float x=(w-t-icon-gap)*.5f;
+                var save=g.Save();
+                g.TranslateTransform(x,(h-icon)/2);
+                if(Glyph is "settings" or "tools" or "search")Symbol(g,Glyph,color);
+                else Island.Draw(g,Glyph,0,0);
+                g.Restore(save);
+                Island.Text(g,Text,new(x+icon+gap,0,t,h),size,color,true,true);
+            }
+            if(!Enabled && Kind!=Style.Link)Island.Fill(g,"fff9e960",0,0,w,h);
         }
-        if(!Enabled)Island.Fill(g,"fff9e960",0,0,w,h);
         if(Focused&&ShowFocusCues) {
-            using var p=new Pen(Island.Teal,1.8f){DashStyle=DashStyle.Dot};
-            using var outline=Island.Pill(3,3,w-6,h-6,30);g.DrawPath(p,outline);
+            using var p=new Pen(Island.Teal,1.5f){DashStyle=DashStyle.Dot};
+            using var outline=Island.Pill(4,4,w-8,h-8,22);g.DrawPath(p,outline);
+        }
+    }
+    private static void Symbol(Graphics g,string name,Color color) {
+        using var pen=new Pen(color,1.7f){StartCap=LineCap.Round,EndCap=LineCap.Round};
+        if(name=="search"){
+            g.DrawEllipse(pen,3,3,11,11);g.DrawLine(pen,13,13,18,18);
+        }else if(name=="settings"){
+            for(int i=0;i<3;i++){
+                int x=i==1?12:6,y=5+i*6;
+                g.DrawLine(pen,3,y,x-2,y);g.DrawLine(pen,x+2,y,19,y);
+                g.DrawEllipse(pen,x-2,y-1.8f,4,3.6f);
+            }
+        }else{
+            g.DrawArc(pen,11,2,9,9,-5,273);
+            g.DrawLines(pen,new PointF[]{new(15,2),new(14,6),new(16,8),new(20,6)});
+            g.DrawLine(pen,12,9,4,17);g.DrawEllipse(pen,2,16,4,4);
+            g.DrawLine(pen,4,3,9,8);g.DrawLine(pen,13,13,18,18);g.DrawLine(pen,14,12,19,17);
         }
     }
 }

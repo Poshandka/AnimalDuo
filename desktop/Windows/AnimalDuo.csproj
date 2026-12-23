@@ -13,7 +13,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.4.2</Version>
+    <Version>1.4.3</Version>
     <ApplicationIcon>../Island/Helper.ico</ApplicationIcon>
     <Product>AnimalDuo IPA Builder</Product>
     <Description>Local import tool for AnimalDuo 3.0.86</Description>
@@ -22,6 +22,7 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="UpdateKey.pub" LogicalName="AnimalDuo.Windows.UpdateKey" />
     <Content Include="../Island/theme.json" Link="Island/theme.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

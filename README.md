@@ -10,12 +10,12 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 
 ## 下载转译助手
 
-> 本次仅更新 Mac 转译助手。用 1.4.2 生成的 Mac 应用和 IPA 无需重建。[1.4.3 更新说明](RELEASES/1.4.3.md)
+> Mac 和 Windows 转译助手均已更新至 1.4.3。用 1.4.2 生成的 Mac 应用和 IPA 无需重建。[1.4.3 更新说明](RELEASES/1.4.3.md)
 
 | 选择下载 | 可生成的文件 | 环境要求 |
 | --- | --- | --- |
 | [Mac 1.4.3（DMG）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-macOS-arm64.dmg) | Mac 原生应用 `.app` 或 iPhone / iPad 未签名 `.ipa` | Apple 芯片，助手界面要求 macOS 14+。生成和运行 Mac 游戏要求 macOS 27+，编译另需对应 SDK 和 Metal 工具链。[Mac 使用说明](desktop/Mac/README.txt) |
-| [Windows x64 预览版 1.4.2（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.2-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
+| [Windows x64 预览版 1.4.3（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
 
 ### 在 Mac 上开始
 
@@ -28,9 +28,17 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 | --- | --- |
 | ![Mac 助手的游戏文件夹和平台选择](desktop/images/builder.png) | ![Mac 应用的编译阶段、百分比和用时](desktop/images/progress.png) |
 
+### 在 Windows 上开始
+
+1. 首次安装或从 1.4.2 升级时，将整个 ZIP 解压到新的可写文件夹，打开 `AnimalDuo.exe`。请把个人文件放在助手目录外。
+2. 打开**安装向导**，按提示获取 Apple 的 Windows 版 Metal 工具。自定义位置可点「选择位置」，字体也可手动选择。点击「重新检查」试编译。
+3. 拖入游戏文件夹，在**文件设置**中选择密钥和保存位置。预留 **32 GiB**，点击「检查环境」，通过后生成完整 IPA 并自行签名安装。
+
 ### 以后如何更新助手
 
-点击顶部版本号或按 **⌘U**。有新正式版时，选择「下载并更新」，助手会下载新版 ZIP 和配套的 `.zip.sig`，验证签名后替换自身并重新打开。下载期间可以取消。签名缺失或验证失败会停止安装，新版启动失败时会尝试恢复旧版。转译和组件安装期间不能替换助手。
+**Windows** 点击版本号或按 **Ctrl+U**，确认后会下载新版 ZIP，验证包内的签名和逐文件清单，再替换并重新打开。新版启动失败会尝试恢复旧版。请保留安装目录中的所有原始文件，额外文件会阻止自动替换。
+
+**Mac** 点击顶部版本号或按 **⌘U**。有新正式版时，选择「下载并更新」，助手会下载新版 ZIP 和配套的 `.zip.sig`，验证签名后替换自身并重新打开。下载期间可以取消。签名缺失或验证失败会停止安装，新版启动失败时会尝试恢复旧版。转译和组件安装期间不能替换助手。
 
 请从本机可写的文件夹启动助手。磁盘映像是只读的，无法在其中更新。如果「应用程序」需要管理员授权，可把助手放在个人目录的 `~/Applications`。
 

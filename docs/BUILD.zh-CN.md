@@ -18,7 +18,13 @@ AnimalDuo 公开的是《集合啦！动物森友会》3.0.3 的 Apple 移植增
 
 打开「安装向导」检查 Xcode、SDK、Metal 和字体。助手默认选择「iPhone / iPad」，可在「文件设置」中更改密钥与输出位置。
 
-以后可按 ⌘U 或点击版本号查看新版。确认后，助手会自动下载 ZIP 和配套的 `.zip.sig`，验证签名后原位替换并重新打开。手动安装只需 DMG，可用发布页的 SHA256SUMS 核对文件。将个人材料保存在应用包外。Windows 预览版维持 1.4.2。
+以后可按 ⌘U 或点击版本号查看新版。确认后，助手会自动下载 ZIP 和配套的 `.zip.sig`，验证签名后原位替换并重新打开。手动安装只需 DMG，可用发布页的 SHA256SUMS 核对文件。将个人材料保存在应用包外。
+
+### Windows 转译助手
+
+从 [Windows 1.4.3 预览版 ZIP](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.3/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) 手动升级到新文件夹。启动 `AnimalDuo.exe`，按「安装向导」检查 Metal 和字体，拖入文件夹，用「文件设置」调整路径，再检查环境、生成完整 IPA。Windows 仅提供移动端输出。
+
+后续点击版本号或按 Ctrl+U 查找新版。确认后自动下载同一份 ZIP，验证包内签名与清单并替换助手。请将助手放在可写目录中，保留原始文件，个人材料放在其他位置。
 
 ### 用助手生成 Mac 应用
 

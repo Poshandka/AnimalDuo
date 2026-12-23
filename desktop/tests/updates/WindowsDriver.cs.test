@@ -1,0 +1,42 @@
+// Test entry point compiled into disposable builds, never into the distributed app.
+internal static class WindowsDriver {
+    [STAThread] private static int Main(string[] args) {
+        if (args.Length == 0) return Program.Main(args);
+        if (args[0] == "--test-handoff") {
+            var parent = Directory.GetParent(Install.Home)!.FullName;
+            string worker = Path.Combine(parent,args[1],"worker");
+            try {
+                Package.Inspect(Install.Home,Updates.Current,default,worker);
+                Package.Inspect(Path.Combine(parent,args[1],"next"),new Version(1,4,3));
+                Install.Handoff(worker,new Version(1,4,3));
+            } catch (Exception error) {
+                File.WriteAllText(Path.Combine(Directory.GetParent(parent)!.FullName,"fixture-error.txt"),error.ToString());
+                return 5;
+            }
+            return 0;
+        }
+        if (args[0] == "--test-pages") {
+            ApplicationConfiguration.Initialize();
+            Island.Load();
+            using var form = new Builder([]);
+            form.Show();
+            foreach(var page in Enum.GetValues<Builder.Page>()) {
+                form.Navigate(page);
+                form.Refresh();
+                Application.DoEvents();
+                var visible = form.Controls.OfType<Button>().Where(c=>c.Visible).ToList();
+                if (visible.Count < 6) throw new Exception("Missing actions");
+                foreach(var a in visible) {
+                    if (!form.ClientRectangle.Contains(a.Bounds)) throw new Exception("Clipped action");
+                    if (visible.Any(b=>a!=b && b.Bounds.IntersectsWith(a.Bounds))) throw new Exception("Overlapping actions");
+                }
+                using var image = new Bitmap(form.Width,form.Height);
+                form.DrawToBitmap(image,new Rectangle(0,0,form.Width,form.Height));
+                image.Save(Path.Combine(args[1],page+".png"));
+            }
+            form.Close();
+            return 0;
+        }
+        return Program.Main(args);
+    }
+}

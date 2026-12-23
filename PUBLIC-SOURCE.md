@@ -4,7 +4,7 @@
 
 ## Scope
 
-[Mac Builder 1.4.3](desktop/README.md) ships alongside the source. The Windows preview stays at 1.4.2. The Mac builder can create a locally signed, independent Apple Silicon app for macOS 27 or later. Both Mac and Windows builders support unsigned IPA output for iOS and iPadOS 26+. Both clients use the 1.4.2 engine and blank iOS host pinned in [desktop/src/packages.json](desktop/src/packages.json). All private inputs and generated applications stay with the user.
+[Mac Builder 1.4.3](desktop/README.md) ships alongside the source. The Windows x64 preview also ships at 1.4.3. Its ZIP contains a signed file manifest for user-confirmed updates. The Windows P-256 public key is in `desktop/Windows/UpdateKey.pub`. The Mac builder can create a locally signed, independent Apple Silicon app for macOS 27 or later. Both Mac and Windows builders support unsigned IPA output for iOS and iPadOS 26+. Both clients use the 1.4.2 engine and blank iOS host pinned in [desktop/src/packages.json](desktop/src/packages.json). All private inputs and generated applications stay with the user.
 
 This is the AnimalDuo 1.4.3 source snapshot for application build 3.0.86 and game 3.0.3. It combines the complete local mobile source with the native Mac/iPad remote companion host. The base is nxnative revision b7a5cd43453722d448e07407d88a9c05ed294492; original copyright, source and component licenses are retained. The tree contains the Animal Crossing profile and owned tool-test fixtures. [Release notes](RELEASES/1.4.3.md)
 
@@ -25,7 +25,7 @@ The Mac native launcher does not provide the Swift resident-management UI; it ca
 
 ## AnimalDuo 1.4.3 / application build 3.0.86
 
-The Mac builder bundles a private runtime, adds guided installation of external components, defaults to mobile IPA output and supports user-confirmed updates. Manual installation uses a DMG. The in-app updater reads a separate ZIP with a detached Ed25519 signature. Both contain the same Mac builder. Only the public verification key is part of the source tree. See the [updater and signing instructions](desktop/README.md#mac-builder-updates).
+The Mac builder bundles a private runtime, adds guided installation of external components, defaults to mobile IPA output and supports user-confirmed updates. Manual installation uses a DMG. The in-app updater reads a separate ZIP with a detached Ed25519 signature. Both contain the same Mac builder. Only public verification keys are part of the source tree. See the [updater and signing instructions](desktop/README.md#mac-builder-updates).
 
 Existing apps built with 1.4.2 require no changes. The desktop builder and the generated app have separate version numbers.
 
