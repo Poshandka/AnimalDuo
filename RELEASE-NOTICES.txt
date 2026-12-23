@@ -11,3 +11,5 @@ AnimalDuo 1.4.2. Application 3.0.86 rebuilds the offline shader libraries, corre
 AnimalDuo 1.4.3. Mac builder build 23 adds DMG installation, bundled tools, setup guidance, a simplified interface and opt-in signed updates. The game host remains at 3.0.86. The Windows x64 preview adds matching file settings, an installation guide, live progress, links and user-confirmed updates with a signed manifest inside the ZIP. Both verification keys are public. Private signing keys stay outside the source and distribution. See desktop/NOTICES.txt for bundled runtime notices.
 
 AnimalDuo 1.4.4. Mac builder build 24 uses one DMG for manual installation and in-app updates. It adds an offline first-open guide and verifies the DMG against the public signature in the source tag. Windows remains at 1.4.3 and the game host remains at 3.0.86.
+
+Windows 1.4.4 addendum. Windows now ships the matching offline first-open guide in the signed ZIP. All three pages support the green book and F1. The existing Mac 1.4.4 image and verification key are unchanged.

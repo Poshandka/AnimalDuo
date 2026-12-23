@@ -7,8 +7,8 @@ internal static class WindowsDriver {
             string worker = Path.Combine(parent,args[1],"worker");
             try {
                 Package.Inspect(Install.Home,Updates.Current,default,worker);
-                Package.Inspect(Path.Combine(parent,args[1],"next"),new Version(1,4,3));
-                Install.Handoff(worker,new Version(1,4,3));
+                Package.Inspect(Path.Combine(parent,args[1],"next"),Version.Parse(args[2]));
+                Install.Handoff(worker,Version.Parse(args[2]));
             } catch (Exception error) {
                 File.WriteAllText(Path.Combine(Directory.GetParent(parent)!.FullName,"fixture-error.txt"),error.ToString());
                 return 5;
@@ -18,7 +18,15 @@ internal static class WindowsDriver {
         if (args[0] == "--test-pages") {
             ApplicationConfiguration.Initialize();
             Island.Load();
-            using var form = new Builder([]);
+            var opened = new List<string>();
+            bool readerAvailable = true;
+            bool Open(string path) {
+                if (Path.GetDirectoryName(path) != Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)
+                    || !File.Exists(path)) throw new Exception("Expected a local guide file");
+                opened.Add(Path.GetFileName(path));
+                return readerAvailable || path.EndsWith("README.txt");
+            }
+            using var form = new Builder([], Open);
             form.Show();
             foreach(var page in Enum.GetValues<Builder.Page>()) {
                 form.Navigate(page);
@@ -30,6 +38,18 @@ internal static class WindowsDriver {
                     if (!form.ClientRectangle.Contains(a.Bounds)) throw new Exception("Clipped action");
                     if (visible.Any(b=>a!=b && b.Bounds.IntersectsWith(a.Bounds))) throw new Exception("Overlapping actions");
                 }
+                var book = visible.Single(b => b.Text == "首次打开指引");
+                opened.Clear();
+                readerAvailable=true;
+                book.PerformClick();
+                if(!opened.SequenceEqual(new[]{"00-First-Open.pdf"})) throw new Exception("Guide button failed");
+                opened.Clear();
+                readerAvailable=false;
+                var key=new KeyEventArgs(Keys.F1);
+                typeof(Control).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic)!.Invoke(form, new object[]{key});
+                if (!key.SuppressKeyPress || !opened.SequenceEqual(new[]{"00-First-Open.pdf","README.txt"}))
+                    throw new Exception("F1 or offline fallback failed");
                 using var image = new Bitmap(form.Width,form.Height);
                 form.DrawToBitmap(image,new Rectangle(0,0,form.Width,form.Height));
                 image.Save(Path.Combine(args[1],page+".png"));

@@ -2,11 +2,11 @@
   "project_version": "1.4.4",
   "application_build": "3.0.86",
   "game_version": "3.0.3",
-  "source_baseline_commit": "08d318c7f13799376c68e43499dbb93b4edb7ae7",
-  "source_scope": "Mac 1.4.4, offline first-open guide, single DMG installer and updater, tag-hosted public signature, tests and bilingual documentation. The Windows 1.4.3 preview and game host are unchanged.",
+  "source_baseline_commit": "b733d9d31f0118f1108882cb2bb57461554b6c7a",
+  "source_scope": "Paired 1.4.4 builders. Windows adds a signed offline first-open PDF, a green book button, F1, text fallback and tests. Added paired installer checks. The Mac DMG and game host are unchanged.",
   "source_only_distribution": false,
   "privacy_audit": {
-    "allowlisted_files": 1565,
+    "allowlisted_files": 1567,
     "private_paths_credentials_or_device_identifiers_found": 0,
     "new_or_changed_binary_files": 0,
     "unchanged_public_binary_files": 79,
@@ -24,14 +24,14 @@
   "release_preparation_checks": {
     "mac_builder_version": "1.4.4",
     "mac_builder_build": "24",
-    "windows_preview_version": "1.4.3",
-    "windows_preview_sha256": "e9f1a361281a219357fc93b10fae1d294d0d7b569b57c4a2f99500020d435beb",
+    "windows_preview_version": "1.4.4",
+    "windows_preview_sha256": "2d7e8b8eb5efcdfadee77ad7e49f6123936b0d1dd8c4781380ff93143fdc3996",
     "mac_installer_dmg_sha256": "9d56ffc130a0476586289ca0434ce9b8f296db889634694355ac6f3e6482399d",
     "mac_dmg_content_check": "PASS. Mounted read-only, copied and ejected. All 1254 app files match the tested builder. Verified the offline PDF, Finder layout and shortcut, app signature and both target preflights.",
     "detached_signature_sha256": "60b39b75e6982da289b2284b0bab1a2a0d21a9daca2c368528e238e070526834",
     "mac_builder_signature_and_both_target_checks": "PASS",
     "update_tests": "Local network fixture with a real signed DMG, cancellation, invalid signatures, application swap, relaunch and failed-launch rollback.",
-    "desktop_python_tests": 34,
+    "desktop_python_tests": 36,
     "documentation_tests": 4,
     "update_policy_assertions": 42,
     "static_shader_comparison": {
@@ -40,12 +40,13 @@
       "shaders_checked": 9766,
       "newly_failing": 0
     },
-    "windows_checks": "Verified bundled tools and launched the ZIP on Windows x64. Passed 30 signed update checks plus three-page layout, live swap and failed-launch recovery tests. Process fixtures use a temporary test key.",
+    "windows_checks": "Verified bundled tools and launched the ZIP on Windows x64. Passed 33 signed update checks plus three-page layout, first-open button, F1, text fallback, real process exchange and failed-launch recovery tests. Process fixtures use a temporary test key.",
     "mac_signature_source_path": "desktop/Mac/updates/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg.sig",
     "first_open_guide_sha256": "9308f09558ee536e74b9266af907a59b7f04410845e40b8dc1b63603fd7be6d6",
-    "verified_release_dmg_and_signature": true
+    "verified_release_dmg_and_signature": true,
+    "windows_guide_sha256": "bb72a3b31a6948098641a94cd57aafce77937eb180983afe28f76a31fb8d4a8f"
   },
-  "hosted_checks": "https://github.com/Poshandka/AnimalDuo/actions",
+  "hosted_checks": "https://github.com/Poshandka/AnimalDuo/actions/runs/51347155065",
   "physical_devices_installed_or_modified": false,
   "remaining_validation": [
     "Upgrade to a future stable version from the public download service",

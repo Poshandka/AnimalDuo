@@ -40,7 +40,9 @@ try {
     [IO.File]::WriteAllText("$source/Install.cs",$install)
     Copy-Item "$PSScriptRoot/updates/WindowsDriver.cs.test" "$source/WindowsDriver.cs"
     Copy-Item "$app/Island/theme.json" "$app/sources/Island/"
-    foreach ($v in '1.4.2','1.4.3') {
+    $current = (Get-Content -LiteralPath "$app/builder.json" -Raw | ConvertFrom-Json).version
+    $previous = '1.4.3'
+    foreach ($v in $previous,$current) {
         $target = Join-Path $work $v
         dotnet publish "$source/AnimalDuo.csproj" -c Release -o "$target" --self-contained false -r win-x64 "-p:Version=$v" -p:StartupObject=WindowsDriver -p:NuGetAudit=false
         if ($LASTEXITCODE -ne 0) { throw 'Fixture build failed' }
@@ -49,25 +51,27 @@ try {
         Copy-Item "$app/tools/python/python.exe" "$target/tools/python"
         Copy-Item "$app/tools/convert.py" "$target/tools/"
         foreach ($n in 'reader','bin','engine.zip','blank-host.zip') { Copy-Item "$app/tools/$n" "$target/tools/$n" -Recurse }
+        Copy-Item "$app/README.txt" "$target/"
+        if ($v -eq $current) { Copy-Item "$app/00-First-Open.pdf" "$target/" }
         Write-TestManifest $target $v
     }
-    Start-Test "$work/1.4.3" @('--test-pages',('"' + $Screens + '"'))
-    Write-Host 'Main, Files and Guide windows rendered. All visible actions inside the client area, no overlap.'
+    Start-Test "$work/$current" @('--test-pages',('"' + $Screens + '"'))
+    Write-Host 'Main, Files and Guide windows rendered. All actions inside window, no overlap. Guide button, F1 and offline fallback verified on each page.'
     foreach ($rollback in $false,$true) {
         $root = "$work/trial-$rollback"
         $homeDir = "$root/Builder Test"
         $name = '.animalduo-update-' + [guid]::NewGuid().ToString('N')
         $txn = "$root/$name"
         $null=New-Item -ItemType Directory -Path $txn -Force
-        Copy-Item "$work/1.4.2" $homeDir -Recurse
-        Copy-Item "$work/1.4.3" "$txn/next" -Recurse
+        Copy-Item "$work/$previous" $homeDir -Recurse
+        Copy-Item "$work/$current" "$txn/next" -Recurse
         if ($rollback) {
             # Valid signature, deliberately unusable UI. The new app must exit before acknowledging startup.
             [IO.File]::WriteAllText("$txn/next/Island/theme.json","{}")
-            Write-TestManifest "$txn/next" "1.4.3"
+            Write-TestManifest "$txn/next" $current
         }
-        $expected = if ($rollback) {'1.4.2'} else {'1.4.3'}
-        Start-Test $homeDir @('--test-handoff',$name)
+        $expected = if ($rollback) {$previous} else {$current}
+        Start-Test $homeDir @('--test-handoff',$name,$current)
         $ok = $false
         for ($i=0;$i -lt 150;$i++) {
             Start-Sleep -Milliseconds 400
@@ -84,6 +88,7 @@ try {
         if (!(Test-Path "$homeDir/Island/theme.json") -or (Get-Content -Raw "$homeDir/builder.json"|ConvertFrom-Json).version -ne $expected) {
             throw 'Unexpected version in installation folder'
         }
+        if ((Test-Path "$homeDir/00-First-Open.pdf") -eq $rollback) { throw 'Wrong guide after update or rollback' }
         $null = $desktop.CloseMainWindow()
         if (!$desktop.WaitForExit(5000)) { throw 'Updated window would not close' }
         Write-Host "Real process replacement verified. Rollback $rollback, final version $expected."

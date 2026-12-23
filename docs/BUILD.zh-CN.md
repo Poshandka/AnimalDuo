@@ -22,7 +22,7 @@ AnimalDuo 公开的是《集合啦！动物森友会》3.0.3 的 Apple 移植增
 
 ### Windows 转译助手
 
-从 [Windows 1.4.3 预览版 ZIP](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) 手动升级到新文件夹。启动 `AnimalDuo.exe`，按「安装向导」检查 Metal 和字体，拖入文件夹，用「文件设置」调整路径，再检查环境、生成完整 IPA。Windows 仅提供移动端输出。
+Windows 1.4.3 用户可按 Ctrl+U 直接升级。首次安装或从 1.4.2 升级时，将 [Windows 1.4.4 预览版 ZIP](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-Windows-x64-Preview.zip) 完整解压到新的可写文件夹。打开 `00-First-Open.pdf` 查看离线指引。在助手中可点击底部的绿皮书或按 F1 重看。如果系统没有可用的 PDF 阅读器，助手会尝试打开同目录的 `README.txt`。启动 `AnimalDuo.exe`，按「安装向导」检查 Metal 和字体，拖入文件夹，用「文件设置」调整路径，再检查环境、生成完整 IPA。Windows 仅提供移动端输出。
 
 后续点击版本号或按 Ctrl+U 查找新版。确认后自动下载同一份 ZIP，验证包内签名与清单并替换助手。请将助手放在可写目录中，保留原始文件，个人材料放在其他位置。
 
@@ -40,7 +40,7 @@ AnimalDuo 公开的是《集合啦！动物森友会》3.0.3 的 Apple 移植增
 | iPhone | 与 iPad 共用源码；本地游戏默认全屏横屏，也可在副屏模式连接 Mac／iPad。Duo 外屏横屏、内屏按实际窗口布局，竖屏主副屏各半。 |
 | Apple Silicon Mac | 原生 arm64 宿主；历史发布包使用 Apple-m1 CPU 基线，最低 macOS 27。Mac 原生启动器不提供 Swift 岛民管理界面。 |
 
-1.4.3 沿用 1.4.2 的通用 arm64 iOS 空白模板，最低部署目标仍为 iOS 26。两小时 Mac 游戏测试记录见 [1.4.2 更新说明](../RELEASES/1.4.2.md)。移动端真机长测与跨设备联机恢复仍待验证。
+1.4.4 沿用 1.4.2 的通用 arm64 iOS 空白模板，最低部署目标仍为 iOS 26。两小时 Mac 游戏测试记录见 [1.4.2 更新说明](../RELEASES/1.4.2.md)。移动端真机长测与跨设备联机恢复仍待验证。
 
 ## 准备环境与基础构建
 

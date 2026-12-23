@@ -4,18 +4,18 @@
 
 AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开源项目，将实时地图、背包、DIY、岛民管理和存档工具整合到触控界面。
 
-**AnimalDuo 1.4.4** 在 Mac 安装窗口加入了离线《首次打开指引》。安装和后续应用内更新共用同一个 DMG。游戏应用仍为 **3.0.86**，适配游戏 **3.0.3**。
+**AnimalDuo 1.4.4** 为 Mac 和 Windows 提供同版离线《首次打开指引》。Mac 安装和更新共用一个 DMG，Windows 共用一个 ZIP。游戏应用仍为 **3.0.86**，适配游戏 **3.0.3**。
 
 项目基于 [nxnative](https://github.com/seedds/nxnative)，沿用源自 [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) 的原生执行方案，并集成 [Eden Duo Companions](https://github.com/igawa6/eden-duo-companions)。游戏代码经适配后在 Apple 芯片上执行，图形接口转换为 Metal。
 
 ## 下载转译助手
 
-> Mac 用户从 1.4.3 升级需手动安装一次。Windows 预览版继续使用 1.4.3。已生成的应用和 IPA 无需重建。[1.4.4 更新说明](RELEASES/1.4.4.md)
+> Mac 用户从 1.4.3 升级需手动安装一次。Windows 1.4.3 可直接按 **Ctrl+U** 更新。已生成的应用和 IPA 无需重建。[1.4.4 更新说明](RELEASES/1.4.4.md)
 
 | 选择下载 | 可生成的文件 | 环境要求 |
 | --- | --- | --- |
 | [Mac 1.4.4（DMG）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg) | Mac 原生应用 `.app` 或 iPhone / iPad 未签名 `.ipa` | Apple 芯片，助手界面要求 macOS 14+。生成和运行 Mac 游戏要求 macOS 27+，编译另需对应 SDK 和 Metal 工具链。[Mac 使用说明](desktop/Mac/README.txt) |
-| [Windows x64 预览版 1.4.3（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
+| [Windows x64 预览版 1.4.4（ZIP）](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-Windows-x64-Preview.zip) | iPhone / iPad 未签名 `.ipa` | Windows 10/11 x64，需安装 [Apple 的 Windows 版 Metal 工具](https://developer.apple.com/metal/tools/)。无需 Mac，完整转译仍待 Windows 实测。 |
 
 ### 在 Mac 上开始
 
@@ -30,7 +30,7 @@ AnimalDuo 是面向 **iPad、iPhone 和 Apple Silicon Mac** 的动森增强开�
 
 ### 在 Windows 上开始
 
-1. 首次安装或从 1.4.2 升级时，将整个 ZIP 解压到新的可写文件夹，打开 `AnimalDuo.exe`。请把个人文件放在助手目录外。
+1. 首次安装或从 1.4.2 升级时，将整个 ZIP 解压到新的可写文件夹。先看 `00-First-Open.pdf`，再打开 `AnimalDuo.exe`。在助手底部点击**绿皮书「首次打开指引」**或按 **F1** 可以重看。请把个人文件放在助手目录外。
 2. 打开**安装向导**，按提示获取 Apple 的 Windows 版 Metal 工具。自定义位置可点「选择位置」，字体也可手动选择。点击「重新检查」试编译。
 3. 拖入游戏文件夹，在**文件设置**中选择密钥和保存位置。预留 **32 GiB**，点击「检查环境」，通过后生成完整 IPA 并自行签名安装。
 
@@ -127,7 +127,7 @@ cd AnimalDuo
 
 [下载 1.4.4 完整源码](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-1.4.4-source.zip) · [发布页及校验值](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.4)
 
-使用 `v1.4.4` 标签可取得固定版本，`main` 提供后续开发源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
+上方完整源码包含 Windows 1.4.4 补充更新。`v1.4.4` 标签保留 Mac 首发时的源码及更新签名，`main` 提供最新源码。仓库包含动森配置、运行宿主、构建工具和组件许可。构建步骤见[中文构建说明](docs/BUILD.zh-CN.md)及[英文源码说明](PUBLIC-SOURCE.md)，自动化检查以提交对应的 [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions) 为准。
 
 请自行准备匹配的游戏本体、3.0.3 更新、所需 DLC、字体和主机密钥，并放在源码目录之外。
 

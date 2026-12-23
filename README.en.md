@@ -1,6 +1,6 @@
 # AnimalDuo
 
-**AnimalDuo 1.4.4** adds an offline first-open guide to the Mac installer. Manual installs and future in-app updates use the same DMG. The game app stays at **3.0.86** for game version **3.0.3**. [Release notes](RELEASES/1.4.4.md)
+**AnimalDuo 1.4.4** includes matching offline first-open guides on Mac and Windows. Each platform uses the same installer for manual installation and in-app updates. The game app stays at **3.0.86** for game version **3.0.3**. [Release notes](RELEASES/1.4.4.md)
 
 [简体中文](README.md) · English · [English source guide](PUBLIC-SOURCE.md)
 
@@ -12,12 +12,12 @@ The project builds on **nxnative**, using the native-execution approach originat
 
 ## Desktop Builder
 
-> Mac users upgrading from 1.4.3 need one manual install. The Windows preview stays at 1.4.3. Existing apps and IPAs need no rebuild.
+> Mac users upgrading from 1.4.3 need one manual install. Windows 1.4.3 users can update directly with **Ctrl+U**. Existing apps and IPAs need no rebuild.
 
 | Download | Output | Requirements |
 | --- | --- | --- |
 | [Apple Silicon Mac 1.4.4 (DMG)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-macOS-arm64.dmg) | Native Mac `.app` or unsigned mobile `.ipa` | Builder UI on macOS 14+. Native game on macOS 27+. Building the Mac app also requires the macOS 27 SDK, Metal and [build dependencies](desktop/README.md). |
-| [Windows x64 preview 1.4.3 (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.3-Windows-x64-Preview.zip) | Unsigned mobile `.ipa` | Windows 10/11 x64 and [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). Full conversion on Windows remains experimental. |
+| [Windows x64 preview 1.4.4 (ZIP)](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-Builder-1.4.4-Windows-x64-Preview.zip) | Unsigned mobile `.ipa` | Windows 10/11 x64 and [Apple's Metal tools for Windows](https://developer.apple.com/metal/tools/). Full conversion on Windows remains experimental. |
 
 **On Mac**
 
@@ -26,7 +26,7 @@ The project builds on **nxnative**, using the native-execution approach originat
 3. Drop a folder with your authorized base game, matching 3.0.3 update and optional DLC. Open **文件设置** to override the detected local key file or destination. Reserve **32 GiB** for output.
 4. The builder starts with **iPhone / iPad** selected. Choose the native Mac target if needed, then check the environment and build. Sign the IPA separately for iOS 26 or iPadOS 26 and later.
 
-**On Windows** extract the entire ZIP to a new writable folder and open `AnimalDuo.exe`. Use **安装向导** to locate the Metal tools and choose a local font. Drop your game folder, adjust **文件设置**, check the environment and generate an unsigned IPA. Allow 32 GiB free. Sign the IPA separately.
+**On Windows** extract the entire ZIP to a new writable folder. Read `00-First-Open.pdf` and launch `AnimalDuo.exe`. Click the green book at the bottom of the window or press **F1** to reopen the guide. Use **安装向导** to locate the Metal tools and choose a local font. Drop your game folder, adjust **文件设置**, check the environment and generate an unsigned IPA. Allow 32 GiB free. Sign the IPA separately.
 
 **Windows updates** require one manual installation from 1.4.2. For later stable versions, click the version badge or press **Ctrl+U**. Confirm the download to verify the signed file manifest inside the ZIP, replace the builder and reopen it. Modified or extra files stop replacement. A failed launch triggers a rollback attempt.
 
@@ -140,7 +140,7 @@ The host executes inventory changes and saves progress. Remote DIY provides reci
 
 [Download 1.4.4 source](https://github.com/Poshandka/AnimalDuo/releases/download/v1.4.4/AnimalDuo-1.4.4-source.zip) · [All downloads and checksums](https://github.com/Poshandka/AnimalDuo/releases/tag/v1.4.4) · [English source and build guide](PUBLIC-SOURCE.md) · [Browse the repository](https://github.com/Poshandka/AnimalDuo)
 
-Use the `v1.4.4` tag for the fixed release snapshot. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
+The linked source ZIP includes the Windows 1.4.4 addendum. The `v1.4.4` tag retains the original Mac release and update signature. The `main` branch is the development source. Commit-specific check results are available in [GitHub Actions](https://github.com/Poshandka/AnimalDuo/actions).
 
 **The source archive contains the host and desktop clients. Build your Mac app or mobile IPA locally.**
 

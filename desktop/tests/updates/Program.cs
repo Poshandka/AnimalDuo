@@ -37,6 +37,17 @@ try {
     Package.Inspect(valid,version);
     tests++;
     Reject(()=>Package.Inspect(valid,future));
+    if (version >= new Version(1,4,4)) {
+        var guide=Path.Combine(valid,"00-First-Open.pdf");
+        var pdf=File.ReadAllBytes(guide);
+        Assert(pdf.AsSpan().StartsWith("%PDF-"u8));
+        File.AppendAllText(guide," ");
+        Reject(()=>Package.Inspect(valid,version));
+        File.Delete(guide);
+        Reject(()=>Package.Inspect(valid,version));
+        File.WriteAllBytes(guide,pdf);
+        Package.Inspect(valid,version);
+    }
     var added=Path.Combine(valid,"extra.txt");
     File.WriteAllText(added,"keep");
     Reject(()=>Package.Inspect(valid,version));

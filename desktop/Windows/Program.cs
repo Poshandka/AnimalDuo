@@ -34,6 +34,8 @@ internal sealed class Builder : Form {
         back=new(Style.Check,"返回"), retry=new(Style.Build,"重新检查","plane"), show=new(Style.Check,"打开文件夹"),
         update=new(Style.Badge,"v"+Updates.Current), github=new(Style.Link,"GitHub","repository"),
         journal=new(Style.Link,"小红书","journal"), metalPath=new(Style.Pick,"选择位置"), cancel=new(Style.Check,"取消");
+    private readonly IslandButton firstOpen=new(Style.Link,"首次打开指引","book");
+    private readonly Func<string,bool> openDocument;
     private readonly Bitmap backdrop=Island.Background();
     private readonly ToolTip tooltip=new(){AutoPopDelay=12000,InitialDelay=450};
     private readonly Label accessibleStatus=new(){AccessibleRole=AccessibleRole.StatusBar,AutoSize=false,Size=new Size(1,1),BackColor=Island.Cream};
@@ -48,7 +50,8 @@ internal sealed class Builder : Form {
     internal bool Dragging {get;private set;}
     internal float ScaleFactor {get;private set;}=1;
 
-    public Builder(string[] args) {
+    public Builder(string[] args, Func<string,bool>? openDocument=null) {
+        this.openDocument=openDocument??OpenDocument;
         launch=args;
         Text=$"AnimalDuo 转译助手 {Updates.Current}   ·   Windows x64 预览版";
         BackColor=Island.Cream;
@@ -58,7 +61,7 @@ internal sealed class Builder : Form {
         DoubleBuffered=true;KeyPreview=true;
         SetStyle(ControlStyles.ResizeRedraw|ControlStyles.OptimizedDoubleBuffer,true);
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Controls.AddRange([drop,files,check,guide,make,show,update,github,journal,back,retry,metalPath,cancel,accessibleStatus]);
+        Controls.AddRange([drop,files,check,guide,make,show,update,github,journal,back,retry,metalPath,cancel,firstOpen,accessibleStatus]);
         for(int i=0;i<3;i++){
             var k=i;
             var pick=choose[i]=new IslandButton(Style.Pick,"选择");
@@ -69,6 +72,9 @@ internal sealed class Builder : Form {
         }
         foreach(Control c in Controls)c.TabIndex=Controls.GetChildIndex(c);
         update.AccessibleName="检查更新，当前版本 "+Updates.Current;
+        tooltip.SetToolTip(firstOpen,"打开本机的首次打开指引  (F1)");
+        firstOpen.AccessibleDescription="离线查看安装、验证和更新步骤，快捷键 F1";
+        firstOpen.Click+=(_,_)=>ShowFirstOpen();
         tooltip.SetToolTip(update,"检查更新  (Ctrl+U)");
         tooltip.SetToolTip(metalPath,"选择包含 metal.exe 和 metallib.exe 的文件夹");
         drop.Click+=(_,_)=>Pick(0);
@@ -93,6 +99,7 @@ internal sealed class Builder : Form {
             catch {message="已保存到 "+Path.GetDirectoryName(result);RefreshStatus();}
         };
         KeyDown+=async (_,e)=>{
+            if(e.KeyData==Keys.F1){e.SuppressKeyPress=true;firstOpen.PerformClick();return;}
             if(e.KeyData==(Keys.Control|Keys.U)){e.SuppressKeyPress=true;await CheckUpdate();}
             if(e.KeyCode==Keys.Escape && !busy && page!=Page.Main)Navigate(Page.Main);
         };
@@ -127,6 +134,24 @@ internal sealed class Builder : Form {
             message="已更新到 "+Updates.Current;passed=true;RefreshStatus();
             BeginInvoke(async ()=>{Refresh();await Install.Confirm(launch);});
         }
+    }
+    private static bool OpenDocument(string path) {
+        try {
+            if(!File.Exists(path))return false;
+            Package.Regular(path);
+            using var viewer=Process.Start(new ProcessStartInfo(path){UseShellExecute=true,Verb="open"});
+            return true;
+        }catch(Exception error) when(error is IOException or UnauthorizedAccessException or
+            System.ComponentModel.Win32Exception or InvalidOperationException or InvalidDataException){
+            return false;
+        }
+    }
+    private void ShowFirstOpen() {
+        if(busy)return;
+        foreach(string name in new[]{"00-First-Open.pdf","README.txt"})
+            if(openDocument(Path.Combine(AppContext.BaseDirectory,name)))return;
+        MessageBox.Show(this,"请完整解压 ZIP，再打开文件夹里的 00-First-Open.pdf 或 README.txt。",
+                        "首次打开指引",MessageBoxButtons.OK,MessageBoxIcon.Information);
     }
     private void Open(string address) {
         try {Process.Start(new ProcessStartInfo(address){UseShellExecute=true});}
@@ -186,6 +211,7 @@ internal sealed class Builder : Form {
             if(visible)MoveItem(b,x,y,w,h);
         }
         Place(update,true,319,54,70,24);
+        Place(firstOpen,true,275,502,154,36);
         Place(github,true,460,502,90,36);
         Place(journal,true,560,502,86,36);
         Place(drop,main,58,180,588,153);

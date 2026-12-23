@@ -26,6 +26,10 @@ import capstone, lz4.block, fontTools, compression.zstd, host, convert
 entries = (root / 'SHA256SUMS.txt').read_text('utf-8').splitlines()
 for line in entries:
     assert convert.sha(root / line[66:]) == line[:64], line[66:]
+guide = root / '00-First-Open.pdf'
+assert any(line[66:] == guide.name for line in entries)
+assert guide.read_bytes().startswith(b'%PDF-') and guide.read_bytes().rstrip().endswith(b'%%EOF')
+print('Verified first-open PDF in the signed package.')
 print(f'Checked {len(entries)} file digests and loaded embedded Python dependencies.')
 assert host.template(tools / 'blank-host.zip') == 21
 os.environ.update(DOTNET_ROOT=str(tools / 'dotnet'), DOTNET_ROOT_X64=str(tools / 'dotnet'),
@@ -52,9 +56,15 @@ print('Verified empty host, .NET Desktop, reader, SPIRV-Cross and translator.')
     if ($LASTEXITCODE -ne 0) { throw 'Runtime or package check failed.' }
 
     $meta = (Get-Item -LiteralPath (Join-Path $app 'AnimalDuo.exe')).VersionInfo
-    # Mac and Windows builders can ship on different schedules.
+    # Only test installers matching the shared desktop release.
     [xml]$project = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../Windows/AnimalDuo.csproj') -Raw
     $expectedVersion = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+    $macVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../Mac/VERSION') -Raw).Trim()
+    $releaseVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../VERSION') -Raw).Trim()
+    $packagedVersion = (Get-Content -LiteralPath (Join-Path $app 'builder.json') -Raw | ConvertFrom-Json).version
+    if ($macVersion -ne $expectedVersion -or $releaseVersion -ne $expectedVersion -or $packagedVersion -ne $expectedVersion) {
+        throw 'Desktop versions differ between project, Mac, Windows or the ZIP.'
+    }
     $actualVersion = "$($meta.FileMajorPart).$($meta.FileMinorPart).$($meta.FileBuildPart)"
     if ($actualVersion -ne $expectedVersion) {
         throw "Unexpected executable version $actualVersion (expected $expectedVersion)."

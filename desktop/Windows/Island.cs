@@ -153,7 +153,7 @@ internal sealed class IslandButton : Button {
                 float x=(w-t-icon-gap)*.5f;
                 var save=g.Save();
                 g.TranslateTransform(x,(h-icon)/2);
-                if(Glyph is "settings" or "tools" or "search")Symbol(g,Glyph,color);
+                if(Glyph is "settings" or "tools" or "search" or "book")Symbol(g,Glyph,color);
                 else Island.Draw(g,Glyph,0,0);
                 g.Restore(save);
                 Island.Text(g,Text,new(x+icon+gap,0,t,h),size,color,true,true);
@@ -167,7 +167,17 @@ internal sealed class IslandButton : Button {
     }
     private static void Symbol(Graphics g,string name,Color color) {
         using var pen=new Pen(color,1.7f){StartCap=LineCap.Round,EndCap=LineCap.Round};
-        if(name=="search"){
+        if(name=="book"){
+            g.TranslateTransform(10.5f,11);g.RotateTransform(-9);g.TranslateTransform(-10.5f,-11);
+            Island.Fill(g,"176451",3,2,16,19,3);
+            Island.Fill(g,"fff0bd",4,3,14,16,2);
+            Island.Fill(g,"299c7e",3,1,16,16,3);
+            Island.Fill(g,"18765f",5,1.5f,1.5f,15,1);
+            Island.Fill(g,"fff9da",7.6f,4.1f,9.5f,9.5f,5);
+            Island.Fill(g,"ffc449",14,16.5f,2.7f,5,0.5f);
+            g.TranslateTransform(8,4.7f);g.ScaleTransform(.27f,.27f);
+            Island.Draw(g,"signature",0,0);
+        }else if(name=="search"){
             g.DrawEllipse(pen,3,3,11,11);g.DrawLine(pen,13,13,18,18);
         }else if(name=="settings"){
             for(int i=0;i<3;i++){
